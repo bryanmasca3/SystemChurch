@@ -28,12 +28,13 @@ const GREY = {
   500_80: alpha('#919EAB', 0.8)
 };
 
+// Azul marino de la iglesia
 const PRIMARY = {
-  lighter: '#C8FACD',
-  light: '#5BE584',
-  main: '#00AB55',
-  dark: '#007B55',
-  darker: '#005249',
+  lighter: '#D9DCF0',
+  light: '#4B5499',
+  main: '#191F45',
+  dark: '#141836',
+  darker: '#0B0E22',
   contrastText: '#fff'
 };
 const SECONDARY = {
@@ -106,7 +107,8 @@ const palette = {
   chart: CHART_COLORS,
   divider: GREY[500_24],
   text: { primary: GREY[800], secondary: GREY[600], disabled: GREY[500] },
-  background: { paper: '#fff', default: '#fff', neutral: GREY[200] },
+  // Fondo gris azulado suave: las tarjetas blancas resaltan sobre él
+  background: { paper: '#fff', default: '#F4F6FA', neutral: GREY[200] },
   action: {
     active: GREY[600],
     hover: GREY[500_8],

@@ -5,7 +5,7 @@ import ThemeConfig from './theme';
 import GlobalStyles from './theme/globalStyles';
 // components
 import ScrollToTop from './components/ScrollToTop';
-import { BaseOptionChartStyle } from './components/charts/BaseOptionChart';
+import { AuthProvider } from './contexts/AuthContext';
 
 // ----------------------------------------------------------------------
 
@@ -14,8 +14,9 @@ export default function App() {
     <ThemeConfig>
       <ScrollToTop />
       <GlobalStyles />
-      <BaseOptionChartStyle />
-      <Router />
+      <AuthProvider>
+        <Router />
+      </AuthProvider>
     </ThemeConfig>
   );
 }

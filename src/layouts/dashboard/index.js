@@ -32,14 +32,24 @@ const MainStyle = styled('div')(({ theme }) => ({
 
 // ----------------------------------------------------------------------
 
+const CLAVE_COLAPSADO = 'iep_menu_colapsado';
+
 export default function DashboardLayout() {
+  // open: menú deslizable en celular · colapsado: menú oculto en escritorio
   const [open, setOpen] = useState(false);
+  const [colapsado, setColapsado] = useState(() => localStorage.getItem(CLAVE_COLAPSADO) === '1');
+
+  const alternarMenu = () =>
+    setColapsado((prev) => {
+      localStorage.setItem(CLAVE_COLAPSADO, prev ? '0' : '1');
+      return !prev;
+    });
 
   return (
-    <RootStyle>
-      <DashboardNavbar onOpenSidebar={() => setOpen(true)} />
-      <DashboardSidebar isOpenSidebar={open} onCloseSidebar={() => setOpen(false)} />
-      <MainStyle>
+    <RootStyle className="diseno-raiz">
+      <DashboardNavbar onOpenSidebar={() => setOpen(true)} colapsado={colapsado} onAlternarMenu={alternarMenu} />
+      <DashboardSidebar isOpenSidebar={open} onCloseSidebar={() => setOpen(false)} colapsado={colapsado} />
+      <MainStyle className="diseno-principal">
         <Outlet />
       </MainStyle>
     </RootStyle>

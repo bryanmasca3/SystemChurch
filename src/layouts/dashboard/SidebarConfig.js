@@ -1,62 +1,104 @@
 import { Icon } from '@iconify/react';
-import pieChart2Fill from '@iconify/icons-eva/pie-chart-2-fill';
+import homeFill from '@iconify/icons-eva/home-fill';
 import peopleFill from '@iconify/icons-eva/people-fill';
-import shoppingBagFill from '@iconify/icons-eva/shopping-bag-fill';
-import fileTextFill from '@iconify/icons-eva/file-text-fill';
-import lockFill from '@iconify/icons-eva/lock-fill';
-import personAddFill from '@iconify/icons-eva/person-add-fill';
-import alertTriangleFill from '@iconify/icons-eva/alert-triangle-fill';
-
-// ----------------------------------------------------------------------
+import bookFill from '@iconify/icons-eva/book-fill';
+import calendarFill from '@iconify/icons-eva/calendar-fill';
+import gridFill from '@iconify/icons-eva/grid-fill';
+import heartFill from '@iconify/icons-eva/heart-fill';
+import archiveFill from '@iconify/icons-eva/archive-fill';
+import creditCardFill from '@iconify/icons-eva/credit-card-fill';
+import settingsFill from '@iconify/icons-eva/settings-fill';
+import { RECURSOS } from '../../config/recursos';
+import { CONSULTAS } from '../../config/consultas';
+import { CATALOGOS } from '../../config/opciones';
 
 const getIcon = (name) => <Icon icon={name} width={22} height={22} />;
 
-const sidebarConfig = [
+// r = recurso CRUD (config/recursos.js) · c = consulta/reporte (config/consultas.js)
+const r = (clave) => ({ title: RECURSOS[clave].titulo, path: `/dashboard/r/${clave}`, modulo: RECURSOS[clave].modulo });
+const c = (clave) => ({ title: CONSULTAS[clave].titulo, path: `/dashboard/c/${clave}`, modulo: CONSULTAS[clave].modulo });
+
+const MENU = [
+  { title: 'Inicio', path: '/dashboard/inicio', icon: getIcon(homeFill) },
   {
-    title: 'inicio',
-    path: '/dashboard/app',
-    icon: getIcon(pieChart2Fill)
+    title: 'Personas',
+    icon: getIcon(peopleFill),
+    children: [
+      r('personas'),
+      r('miembros'),
+      r('adherentes'),
+      r('familias'),
+      r('eventosMembresia'),
+      c('padron'),
+      c('crecimiento'),
+      c('resumenMembresia'),
+      c('dones')
+    ]
   },
   {
-    title: 'usuarios',
-    path: '/dashboard/user',
-    icon: getIcon(peopleFill)
+    title: 'Registro eclesiástico',
+    icon: getIcon(bookFill),
+    children: [
+      r('actasBautismo'),
+      r('actasMatrimonio'),
+      r('actasDedicacion'),
+      r('actasDisciplina'),
+      r('oficiales'),
+      c('composicion'),
+      r('asambleas')
+    ]
   },
   {
-    title: 'Departamentos',
-    path: '/dashboard/departamentos',
-    icon: getIcon(lockFill)
+    title: 'Cultos y actividades',
+    icon: getIcon(calendarFill),
+    children: [
+      c('calendario'),
+      { ...c('misAsignaciones'), requiereMiembro: true },
+      r('servicios'),
+      r('sesiones'),
+      r('asistencias'),
+      r('asistenciasSantaCena'),
+      r('eventos'),
+      r('reuniones'),
+      r('rolLimpieza')
+    ]
+  },
+  { title: 'Departamentos', path: '/dashboard/r/departamentos', modulo: 'departamentos', icon: getIcon(gridFill) },
+  {
+    title: 'Pastoral',
+    icon: getIcon(heartFill),
+    children: [c('pastoralResumen'), c('alertas'), r('visitas'), r('casos'), r('oracion')]
   },
   {
-    title: 'servicios',
-    path: '/dashboard/servicios',
-    icon: getIcon(shoppingBagFill)
+    title: 'Inventario',
+    icon: getIcon(archiveFill),
+    children: [r('inventario'), r('prestamos'), r('movimientosInventario'), c('inventarioResumen'), c('inventarioAnual')]
   },
   {
-    title: 'miembros',
-    path: '/dashboard/blog',
-    icon: getIcon(fileTextFill)
+    title: 'Finanzas',
+    icon: getIcon(creditCardFill),
+    children: [
+      r('movimientosFinancieros'),
+      r('fondos'),
+      r('categoriasFinancieras'),
+      r('cierres'),
+      c('finanzasMensual'),
+      c('finanzasAnual'),
+      c('diezmos')
+    ]
   },
   {
-    title: 'aderentes',
-    path: '/dashboard/products',
-    icon: getIcon(lockFill)
-  },
-  {
-    title: 'blog',
-    path: '/dashboard/blog',
-    icon: getIcon(lockFill)
-  },
-  {
-    title: 'login',
-    path: '/login',
-    icon: getIcon(lockFill)
-  },
-  {
-    title: 'register',
-    path: '/register',
-    icon: getIcon(personAddFill)
+    title: 'Administración',
+    icon: getIcon(settingsFill),
+    children: [r('usuarios'), r('bitacora'), ...CATALOGOS.map(({ ruta }) => r(`catalogo-${ruta}`))]
   }
 ];
 
-export default sidebarConfig;
+/** Menú visible para el usuario según sus permisos de lectura (GET /login/perfil). */
+export const menuPara = (puede, usuario) =>
+  MENU.map((item) => {
+    if (!item.children) return !item.modulo || puede(item.modulo, 'leer') ? item : null;
+    // "Mis asignaciones" solo tiene sentido si el usuario está vinculado a un miembro
+    const children = item.children.filter((h) => puede(h.modulo, 'leer') && (!h.requiereMiembro || usuario?.miembro));
+    return children.length ? { ...item, children } : null;
+  }).filter(Boolean);

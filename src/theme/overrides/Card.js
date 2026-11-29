@@ -5,7 +5,8 @@ export default function Card(theme) {
     MuiCard: {
       styleOverrides: {
         root: {
-          boxShadow: theme.customShadows.z16,
+          boxShadow: '0 1px 2px rgba(25, 31, 69, 0.06), 0 10px 28px -10px rgba(25, 31, 69, 0.14)',
+          border: `1px solid ${theme.palette.grey[200]}`,
           borderRadius: theme.shape.borderRadiusMd,
           position: 'relative',
           zIndex: 0 // Fix Safari overflow: hidden with border radius

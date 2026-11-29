@@ -1,41 +1,79 @@
-import { Navigate, useRoutes } from 'react-router-dom';
+import { Navigate, useLocation, useRoutes } from 'react-router-dom';
+import PropTypes from 'prop-types';
+import { Box, CircularProgress } from '@mui/material';
 // layouts
 import DashboardLayout from './layouts/dashboard';
 import LogoOnlyLayout from './layouts/LogoOnlyLayout';
-//
+// páginas
 import Login from './pages/Login';
-import Register from './pages/Register';
-import DashboardApp from './pages/DashboardApp';
-import Departamentos from './pages/Departamentos';
-import Servicios from './pages/Servicios';
-import Blog from './pages/Blog';
-import User from './pages/User';
+import Inicio from './pages/Inicio';
+import Recurso from './pages/Recurso';
+import Consulta from './pages/Consulta';
+import CambiarContrasena from './pages/CambiarContrasena';
 import NotFound from './pages/Page404';
+import { useAuth } from './contexts/AuthContext';
 
 // ----------------------------------------------------------------------
+
+/** Exige sesión; en el primer ingreso obliga a cambiar la contraseña. */
+function RequiereSesion({ children }) {
+  const { usuario, cargando } = useAuth();
+  const { pathname } = useLocation();
+  if (cargando) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+  if (!usuario) return <Navigate to="/login" replace />;
+  if (usuario.login_inicial && pathname !== '/dashboard/contrasena') return <Navigate to="/dashboard/contrasena" replace />;
+  return children;
+}
+
+RequiereSesion.propTypes = { children: PropTypes.node };
+
+function SoloInvitado({ children }) {
+  const { usuario, cargando } = useAuth();
+  if (!cargando && usuario) return <Navigate to="/dashboard/inicio" replace />;
+  return children;
+}
+
+SoloInvitado.propTypes = { children: PropTypes.node };
 
 export default function Router() {
   return useRoutes([
     {
       path: '/dashboard',
-      element: <DashboardLayout />,
+      element: (
+        <RequiereSesion>
+          <DashboardLayout />
+        </RequiereSesion>
+      ),
       children: [
-        { element: <Navigate to="/dashboard/app" replace /> },
-        { path: 'app', element: <DashboardApp /> },
-        { path: 'user', element: <User /> },
-        { path: 'departamentos', element: <Departamentos /> },
-        { path: 'servicios', element: <Servicios /> },
-        { path: 'blog', element: <Blog /> }
+        { index: true, element: <Navigate to="/dashboard/inicio" replace /> },
+        { path: 'inicio', element: <Inicio /> },
+        { path: 'r/:clave', element: <Recurso /> },
+        { path: 'c/:clave', element: <Consulta /> },
+        { path: 'contrasena', element: <CambiarContrasena /> },
+        { path: '*', element: <NotFound /> }
       ]
+    },
+    // Login centrado, sin el encabezado de LogoOnlyLayout
+    {
+      path: '/login',
+      element: (
+        <SoloInvitado>
+          <Login />
+        </SoloInvitado>
+      )
     },
     {
       path: '/',
       element: <LogoOnlyLayout />,
       children: [
-        { path: 'login', element: <Login /> },
-        { path: 'register', element: <Register /> },
         { path: '404', element: <NotFound /> },
-        { path: '/', element: <Navigate to="/dashboard" /> },
+        { index: true, element: <Navigate to="/dashboard/inicio" replace /> },
         { path: '*', element: <Navigate to="/404" /> }
       ]
     },

@@ -1,20 +1,15 @@
 {
-  "short_name": "Minimal App",
-  "name": "React Material Minimal UI Kit",
+  "short_name": "IEP San Martín",
+  "name": "Iglesia Evangélica Peruana San Martín",
   "icons": [
     {
-      "src": "favicon/android-chrome-192x192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "favicon/android-chrome-512x512.png",
-      "sizes": "512x512",
-      "type": "image/png"
+      "src": "logo-CB42oiJe.png",
+      "type": "image/png",
+      "sizes": "474x474"
     }
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
+  "theme_color": "#191F45",
   "background_color": "#ffffff"
 }

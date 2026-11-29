@@ -5,42 +5,62 @@ import { NavLink as RouterLink, matchPath, useLocation } from 'react-router-dom'
 import arrowIosForwardFill from '@iconify/icons-eva/arrow-ios-forward-fill';
 import arrowIosDownwardFill from '@iconify/icons-eva/arrow-ios-downward-fill';
 // material
-import { alpha, useTheme, styled } from '@mui/material/styles';
+import { alpha, styled } from '@mui/material/styles';
 import { Box, List, Collapse, ListItemText, ListItemIcon, ListItemButton } from '@mui/material';
 
 // ----------------------------------------------------------------------
+// Menú pensado para el lateral azul marino: texto claro; lo activo va en blanco y negrita
 
-const ListItemStyle = styled((props) => <ListItemButton disableGutters {...props} />)(
-  ({ theme }) => ({
-    ...theme.typography.body2,
-    height: 48,
-    position: 'relative',
-    textTransform: 'capitalize',
-    paddingLeft: theme.spacing(5),
-    paddingRight: theme.spacing(2.5),
-    color: theme.palette.text.secondary,
-    '&:before': {
-      top: 0,
-      right: 0,
-      width: 3,
-      bottom: 0,
-      content: "''",
-      display: 'none',
-      position: 'absolute',
-      borderTopLeftRadius: 4,
-      borderBottomLeftRadius: 4,
-      backgroundColor: theme.palette.primary.main
-    }
-  })
-);
+const ListItemStyle = styled((props) => <ListItemButton disableGutters {...props} />)(({ theme }) => ({
+  ...theme.typography.body2,
+  height: 44,
+  position: 'relative',
+  margin: theme.spacing(0.25, 1.5),
+  paddingLeft: theme.spacing(2),
+  paddingRight: theme.spacing(1.5),
+  borderRadius: theme.shape.borderRadius,
+  color: alpha(theme.palette.common.white, 0.72),
+  transition: theme.transitions.create(['background-color', 'color']),
+  '&:hover': {
+    color: theme.palette.common.white,
+    backgroundColor: alpha(theme.palette.common.white, 0.06)
+  },
+  '&:before': {
+    top: 10,
+    left: 0,
+    width: 3,
+    bottom: 10,
+    content: "''",
+    display: 'none',
+    position: 'absolute',
+    borderRadius: 4,
+    backgroundColor: theme.palette.common.white
+  }
+}));
 
 const ListItemIconStyle = styled(ListItemIcon)({
   width: 22,
   height: 22,
+  minWidth: 22,
+  marginRight: 14,
+  color: 'inherit',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center'
 });
+
+const activoRaiz = {
+  color: 'common.white',
+  fontWeight: 'fontWeightBold',
+  bgcolor: (theme) => alpha(theme.palette.common.white, 0.12),
+  '&:before': { display: 'block' },
+  '& .MuiListItemIcon-root': { color: 'common.white' }
+};
+
+const activoHijo = {
+  color: 'common.white',
+  fontWeight: 'fontWeightBold'
+};
 
 // ----------------------------------------------------------------------
 
@@ -50,81 +70,48 @@ NavItem.propTypes = {
 };
 
 function NavItem({ item, active }) {
-  const theme = useTheme();
-  const isActiveRoot = active(item.path);
+  const isActiveRoot = item.children ? item.children.some((h) => active(h.path)) : active(item.path);
   const { title, path, icon, info, children } = item;
   const [open, setOpen] = useState(isActiveRoot);
-
-  const handleOpen = () => {
-    setOpen((prev) => !prev);
-  };
-
-  const activeRootStyle = {
-    color: 'primary.main',
-    fontWeight: 'fontWeightMedium',
-    bgcolor: alpha(theme.palette.primary.main, theme.palette.action.selectedOpacity),
-    '&:before': { display: 'block' }
-  };
-
-  const activeSubStyle = {
-    color: 'text.primary',
-    fontWeight: 'fontWeightMedium'
-  };
 
   if (children) {
     return (
       <>
         <ListItemStyle
-          onClick={handleOpen}
-          sx={{
-            ...(isActiveRoot && activeRootStyle)
-          }}
+          onClick={() => setOpen((prev) => !prev)}
+          sx={isActiveRoot ? { color: 'common.white', fontWeight: 'fontWeightBold', '& .MuiListItemIcon-root': { color: 'common.white' } } : undefined}
         >
           <ListItemIconStyle>{icon && icon}</ListItemIconStyle>
           <ListItemText disableTypography primary={title} />
           {info && info}
-          <Box
-            component={Icon}
-            icon={open ? arrowIosDownwardFill : arrowIosForwardFill}
-            sx={{ width: 16, height: 16, ml: 1 }}
-          />
+          <Box component={Icon} icon={open ? arrowIosDownwardFill : arrowIosForwardFill} sx={{ width: 16, height: 16, ml: 1 }} />
         </ListItemStyle>
 
         <Collapse in={open} timeout="auto" unmountOnExit>
-          <List component="div" disablePadding>
-            {children.map((item) => {
-              const { title, path } = item;
-              const isActiveSub = active(path);
-
+          <List component="div" disablePadding sx={{ mb: 0.5 }}>
+            {children.map((hijo) => {
+              const isActiveSub = active(hijo.path);
               return (
                 <ListItemStyle
-                  key={title}
+                  key={hijo.title}
                   component={RouterLink}
-                  to={path}
-                  sx={{
-                    ...(isActiveSub && activeSubStyle)
-                  }}
+                  to={hijo.path}
+                  sx={{ height: 38, pl: 2, ...(isActiveSub && activoHijo) }}
                 >
                   <ListItemIconStyle>
                     <Box
                       component="span"
                       sx={{
-                        width: 4,
-                        height: 4,
-                        display: 'flex',
+                        width: 5,
+                        height: 5,
                         borderRadius: '50%',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        bgcolor: 'text.disabled',
+                        bgcolor: (theme) => alpha(theme.palette.common.white, 0.4),
                         transition: (theme) => theme.transitions.create('transform'),
-                        ...(isActiveSub && {
-                          transform: 'scale(2)',
-                          bgcolor: 'primary.main'
-                        })
+                        ...(isActiveSub && { transform: 'scale(1.6)', bgcolor: 'common.white' })
                       }}
                     />
                   </ListItemIconStyle>
-                  <ListItemText disableTypography primary={title} />
+                  <ListItemText disableTypography primary={hijo.title} />
                 </ListItemStyle>
               );
             })}
@@ -135,13 +122,7 @@ function NavItem({ item, active }) {
   }
 
   return (
-    <ListItemStyle
-      component={RouterLink}
-      to={path}
-      sx={{
-        ...(isActiveRoot && activeRootStyle)
-      }}
-    >
+    <ListItemStyle component={RouterLink} to={path} sx={isActiveRoot ? activoRaiz : undefined}>
       <ListItemIconStyle>{icon && icon}</ListItemIconStyle>
       <ListItemText disableTypography primary={title} />
       {info && info}
