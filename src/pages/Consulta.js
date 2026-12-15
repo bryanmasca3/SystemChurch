@@ -8,9 +8,8 @@ import { Alert, Box, Button, Card, CircularProgress, Container, Grid, Stack, Typ
 import Page from '../components/Page';
 import { LOGO_URL } from '../components/Logo';
 import Campo from '../components/crud/Campo';
-import { objetoPorId } from '../components/crud/ReferenciaSelect';
 import IGLESIA from '../config/iglesia';
-import { enumTexto, etiqueta, fecha } from '../utils/formato';
+import { textoFiltro } from '../utils/filtrosTexto';
 import ResultadoVista from '../components/crud/ResultadoVista';
 import ReporteVista from '../components/reportes/ReporteVista';
 import exportarExcel from '../utils/exportarExcel';
@@ -21,24 +20,6 @@ import Page404 from './Page404';
 
 const parametros = (valores) =>
   Object.fromEntries(Object.entries(valores).filter(([, v]) => v !== '' && v != null));
-
-/** Texto legible de un filtro aplicado (para el encabezado impreso). */
-const textoFiltro = (campo, v) => {
-  switch (campo.tipo) {
-    case 'ref':
-      return (Array.isArray(v) ? v : [v]).map((id) => etiqueta(objetoPorId(id)) || id).join(', ');
-    case 'opciones': {
-      const o = (campo.opciones || []).find((x) => (typeof x === 'object' ? x.valor : x) === v);
-      return typeof o === 'object' ? o.etiqueta : enumTexto(v);
-    }
-    case 'fecha':
-      return fecha(`${v}T12:00:00-05:00`);
-    case 'booleano':
-      return v ? 'Sí' : 'No';
-    default:
-      return String(v);
-  }
-};
 
 /** Encabezado que solo aparece al imprimir o guardar en PDF. */
 function EncabezadoImpresion({ titulo, filtros }) {

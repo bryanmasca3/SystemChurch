@@ -30,8 +30,6 @@ const MENU = [
       r('familias'),
       r('eventosMembresia'),
       c('padron'),
-      c('crecimiento'),
-      c('resumenMembresia'),
       c('dones')
     ]
   },
@@ -44,8 +42,7 @@ const MENU = [
       r('actasDedicacion'),
       r('actasDisciplina'),
       r('oficiales'),
-      c('composicion'),
-      r('asambleas')
+      c('composicion')
     ]
   },
   {
@@ -56,14 +53,13 @@ const MENU = [
       { ...c('misAsignaciones'), requiereMiembro: true },
       r('servicios'),
       r('sesiones'),
-      r('asistencias'),
-      r('asistenciasSantaCena'),
       r('eventos'),
       r('reuniones'),
       r('rolLimpieza')
     ]
   },
-  { title: 'Departamentos', path: '/dashboard/r/departamentos', modulo: 'departamentos', icon: getIcon(gridFill) },
+  // Departamentos: quien gestiona integrantes (cada uno ve solo los suyos)
+  { title: 'Departamentos', path: '/dashboard/r/departamentos', modulo: 'integrantes', icon: getIcon(gridFill) },
   {
     title: 'Pastoral',
     icon: getIcon(heartFill),
@@ -72,7 +68,7 @@ const MENU = [
   {
     title: 'Inventario',
     icon: getIcon(archiveFill),
-    children: [r('inventario'), r('prestamos'), r('movimientosInventario'), c('inventarioResumen'), c('inventarioAnual')]
+    children: [r('inventario'), r('prestamos'), r('movimientosInventario'), c('inventarioAnual')]
   },
   {
     title: 'Finanzas',

@@ -19,6 +19,7 @@ import cliente from '../api/cliente';
 import { useAuth } from '../contexts/AuthContext';
 import IGLESIA from '../config/iglesia';
 import { enumTexto, etiqueta, fecha, moneda } from '../utils/formato';
+import { CumpleanosDelMes, MisAsignaciones, RecordatoriosSemana } from '../components/inicio/PanelesInicio';
 
 // Indicadores del tablero: cada uno se pide solo si el usuario tiene permiso de lectura.
 // `color` es una clave de la paleta del tema.
@@ -36,13 +37,13 @@ const INDICADORES = [
   },
   { titulo: 'Personas', icono: personFill, color: 'info', modulo: 'personas', url: '/persona', ruta: '/dashboard/r/personas', valor: (d) => d.meta?.total },
   { titulo: 'Familias', icono: homeFill, color: 'success', modulo: 'familias', url: '/familia', ruta: '/dashboard/r/familias', valor: (d) => d.meta?.total },
-  { titulo: 'Departamentos', icono: gridFill, color: 'secondary', modulo: 'departamentos', url: '/departamento', ruta: '/dashboard/r/departamentos', valor: (d) => d.length },
+  { titulo: 'Departamentos', icono: gridFill, color: 'secondary', modulo: 'integrantes', url: '/departamento', ruta: '/dashboard/r/departamentos', valor: (d) => d.length },
   { titulo: 'Bienes del inventario', icono: archiveFill, color: 'warning', modulo: 'inventario', url: '/inventario', ruta: '/dashboard/r/inventario', valor: (d) => d.meta?.total },
   {
     titulo: 'Saldo total de fondos',
     icono: creditCardFill,
     color: 'success',
-    modulo: 'finanzas',
+    modulo: 'fondos',
     url: '/finanzas/fondos',
     params: { activo: true },
     ruta: '/dashboard/r/fondos',
@@ -205,6 +206,24 @@ export default function Inicio() {
               <Indicador def={def} />
             </Grid>
           ))}
+        </Grid>
+
+        <Grid container spacing={3} sx={{ mt: 0.5 }}>
+          {/* Lo que le toca al usuario (si está vinculado a un miembro) */}
+          {usuario?.miembro && (
+            <Grid item xs={12} md={6} lg={4}>
+              <MisAsignaciones />
+            </Grid>
+          )}
+          {/* Para quien organiza los cultos de su departamento */}
+          {puede('sesiones', 'escribir') && (
+            <Grid item xs={12} md={6} lg={4}>
+              <RecordatoriosSemana />
+            </Grid>
+          )}
+          <Grid item xs={12} md={6} lg={4}>
+            <CumpleanosDelMes />
+          </Grid>
         </Grid>
       </Container>
     </Page>

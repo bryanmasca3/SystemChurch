@@ -1,7 +1,8 @@
 // Valores permitidos por el backend (copiados de src/models/*.js y src/config/permisos.js del backend).
 // Si el backend agrega un valor, agrégalo aquí.
 
-export const ROLES = ['administrador', 'pastor', 'secretario', 'tesorero', 'lider', 'lector'];
+// Con rol "miembro" los permisos salen de sus cargos en los departamentos
+export const ROLES = ['administrador', 'pastor', 'miembro'];
 
 // Vínculo de la persona con la iglesia (persona.model.js · CONDICIONES)
 export const CONDICIONES_PERSONA = ['persona', 'adherente', 'miembro'];
@@ -42,7 +43,7 @@ export const ESTADOS_DISCIPLINA = ['vigente', 'levantada', 'registrada'];
 
 export const OFICIOS = ['pastor', 'anciano', 'diacono', 'misionero', 'predicador', 'evangelista', 'maestro'];
 export const OFICIOS_GOBIERNO = ['pastor', 'anciano', 'diacono'];
-export const CONDICIONES_ANCIANO = ['ordenado', 'a_prueba'];
+export const CONDICIONES_ANCIANO = ['ordenado','probando', 'a_prueba'];
 export const ESTADOS_OFICIAL = ['activo', 'cesado', 'emerito', 'renuncio'];
 
 export const TIPOS_ASAMBLEA = ['ordinaria', 'extraordinaria'];

@@ -41,6 +41,7 @@ export default function Campo({ campo, valor, onChange, error, registro, disable
         error={error}
         ayuda={ayuda}
         disabled={disabled}
+        textoVacio={campo.textoVacio}
       />
     );
   }
@@ -60,7 +61,7 @@ export default function Campo({ campo, valor, onChange, error, registro, disable
       >
         {!requerido && (
           <MenuItem value="">
-            <em>(ninguno)</em>
+            <em>{campo.textoVacio || '(ninguno)'}</em>
           </MenuItem>
         )}
         {(opciones || []).map((o) => {
@@ -85,9 +86,9 @@ export default function Campo({ campo, valor, onChange, error, registro, disable
       onChange={(e) => onChange(e.target.value)}
       required={requerido}
       error={Boolean(error)}
-      helperText={error || ayuda || (tipo === 'lista' ? 'Separados por coma' : undefined)}
-      multiline={tipo === 'textoLargo'}
-      minRows={tipo === 'textoLargo' ? 3 : undefined}
+      helperText={error || ayuda || { lista: 'Separados por coma', lineas: 'Uno por línea, en orden' }[tipo]}
+      multiline={tipo === 'textoLargo' || tipo === 'lineas'}
+      minRows={tipo === 'textoLargo' || tipo === 'lineas' ? 4 : undefined}
       InputLabelProps={['fecha', 'fechaHora', 'hora'].includes(tipo) ? { shrink: true } : undefined}
       inputProps={tipo === 'numero' ? { step: campo.paso || 'any', min: campo.min } : undefined}
       disabled={disabled}

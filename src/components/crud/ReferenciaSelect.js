@@ -62,7 +62,8 @@ export default function ReferenciaSelect({
   error,
   ayuda,
   disabled,
-  formatear
+  formatear,
+  textoVacio
 }) {
   const [opciones, setOpciones] = useState([]);
   const [cargando, setCargando] = useState(false);
@@ -122,6 +123,9 @@ export default function ReferenciaSelect({
         <TextField
           {...p}
           label={etiquetaCampo}
+          // textoVacio: qué significa no elegir nada (p. ej. "Todos" en un filtro)
+          placeholder={textoVacio}
+          InputLabelProps={textoVacio ? { ...p.InputLabelProps, shrink: true } : p.InputLabelProps}
           required={requerido}
           error={Boolean(error)}
           helperText={error || ayuda}
@@ -153,5 +157,6 @@ ReferenciaSelect.propTypes = {
   error: PropTypes.string,
   ayuda: PropTypes.string,
   disabled: PropTypes.bool,
-  formatear: PropTypes.func
+  formatear: PropTypes.func,
+  textoVacio: PropTypes.string
 };

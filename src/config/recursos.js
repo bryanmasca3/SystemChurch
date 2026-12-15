@@ -6,6 +6,8 @@
  */
 import * as O from './opciones';
 import { etiqueta, fecha, fechaHora, enumTexto, moneda } from '../utils/formato';
+import { alcanceDeEscritura, puedeEnSesion } from '../contexts/AuthContext';
+import { imprimirProgramaCulto } from '../utils/programaCulto';
 
 // ---------------------------------------------------------------- ayudantes de campos
 
@@ -16,6 +18,7 @@ const dia = (nombre, etiq, extra) => ({ nombre, etiqueta: etiq, tipo: 'fecha', .
 const momento = (nombre, etiq, extra) => ({ nombre, etiqueta: etiq, tipo: 'fechaHora', ...extra });
 const sino = (nombre, etiq, extra) => ({ nombre, etiqueta: etiq, tipo: 'booleano', ...extra });
 const lista = (nombre, etiq, extra) => ({ nombre, etiqueta: etiq, tipo: 'lista', ...extra });
+const lineas = (nombre, etiq, extra) => ({ nombre, etiqueta: etiq, tipo: 'lineas', ...extra });
 const opcion = (nombre, etiq, opciones, extra) => ({ nombre, etiqueta: etiq, tipo: 'opciones', opciones, ...extra });
 const ref = (nombre, etiq, url, extra) => ({ nombre, etiqueta: etiq, tipo: 'ref', url, ...extra });
 
@@ -43,6 +46,73 @@ const anular = (url, campoAnulado = 'anulada') => ({
   descripcion: 'El registro no se borra: queda anulado con el motivo y deja de contar.',
   campos: [largo('motivo', 'Motivo', { requerido: true, ayuda: 'Mínimo 5 caracteres' })]
 });
+
+// ---------------------------------------------------------------- programa de un culto
+
+// Director, predicador y lectura bíblica en el formulario del culto: un miembro o un invitado (con su iglesia)
+const camposPrograma = (prefijo = 'programa.') => [
+  { nombre: `_s_dir${prefijo.replace(/\W/g, '')}`, seccion: 'Director' },
+  miembro(`${prefijo}director.miembro`, 'Miembro'),
+  texto(`${prefijo}director.invitado`, 'o invitado'),
+  texto(`${prefijo}director.iglesia`, 'Iglesia del invitado'),
+  { nombre: `_s_pred${prefijo.replace(/\W/g, '')}`, seccion: 'Predicador' },
+  miembro(`${prefijo}predicador.miembro`, 'Miembro'),
+  texto(`${prefijo}predicador.invitado`, 'o invitado'),
+  texto(`${prefijo}predicador.iglesia`, 'Iglesia del invitado'),
+  texto(`${prefijo}predicador.tema`, 'Tema'),
+  texto(`${prefijo}predicador.texto_biblico`, 'Texto bíblico'),
+  { nombre: `_s_lec${prefijo.replace(/\W/g, '')}`, seccion: 'Lectura bíblica' },
+  miembro(`${prefijo}lectura_biblica.miembro`, 'Miembro'),
+  texto(`${prefijo}lectura_biblica.invitado`, 'o invitado'),
+  texto(`${prefijo}lectura_biblica.iglesia`, 'Iglesia del invitado'),
+  texto(`${prefijo}lectura_biblica.pasaje`, 'Pasaje')
+];
+
+const EXTRAS_FUNCION = { director: [], predicador: ['tema', 'texto_biblico'], lectura_biblica: ['pasaje'] };
+
+/**
+ * Arma el programa completo desde los valores del formulario del culto (no solo lo que cambió, porque
+ * cada función se guarda entera). Al crear, solo las funciones con alguien; al editar, todas
+ * (una función vacía = quitarla).
+ */
+const conPrograma = (body, valores, modo) => {
+  const { programa, ...resto } = body;
+  const v = (campo) => String(valores[`programa.${campo}`] ?? '').trim();
+  const funciones = Object.fromEntries(
+    Object.entries(EXTRAS_FUNCION).map(([f, extras]) => {
+      const miembroId = v(`${f}.miembro`);
+      const invitado = v(`${f}.invitado`);
+      if (!miembroId && !invitado) return [f, null];
+      const asignacion = {
+        ...(miembroId && { miembro: miembroId }),
+        ...(invitado && { invitado, iglesia: v(`${f}.iglesia`) })
+      };
+      extras.forEach((x) => {
+        if (v(`${f}.${x}`)) asignacion[x] = v(`${f}.${x}`);
+      });
+      return [f, asignacion];
+    })
+  );
+  const final = modo === 'crear' ? Object.fromEntries(Object.entries(funciones).filter(([, a]) => a)) : funciones;
+  return Object.keys(final).length ? { ...resto, programa: final } : resto;
+};
+
+// ---------------------------------------------------------------- finanzas
+
+// Fondos donde el usuario puede registrar: el backend ya lista solo los que alcanza (los de los
+// departamentos donde es tesorero; el del consistorio, además, los de la iglesia)
+const fondosParaRegistrar = { activo: true };
+// ¿El movimiento es de un fondo donde el usuario puede escribir? (en transferencias, ambos fondos)
+const esFondoPropio = (mov) => {
+  const alcance = alcanceDeEscritura('movimientosFinancieros');
+  if (!alcance) return true;
+  const alcanza = (f) => {
+    if (!f) return true;
+    const dep = f.departamento?._id || f.departamento;
+    return dep ? alcance.departamentos.includes(String(dep)) : alcance.iglesia;
+  };
+  return alcanza(mov.fondo) && alcanza(mov.fondo_destino);
+};
 
 // ---------------------------------------------------------------- personas
 
@@ -150,7 +220,8 @@ export const RECURSOS = {
     url: '/usuario',
     modulo: 'usuarios',
     paginado: true,
-    descripcion: 'Cuentas de acceso y su rol. El rol "lider" necesita un miembro vinculado.',
+    descripcion:
+      'Cuentas de acceso. Administrador y pastor ven toda la iglesia; con rol "miembro", los permisos salen de sus cargos en los departamentos (debe tener su miembro vinculado).',
     columnas: [
       col('nombre', 'Nombre'),
       col('correo', 'Correo'),
@@ -164,7 +235,7 @@ export const RECURSOS = {
       { ...texto('correo', 'Correo', { requerido: true }), tipo: 'correo' },
       { ...texto('contrasena', 'Contraseña'), tipo: 'contrasena', ayuda: 'Mínimo 6. Vacía = contraseña por defecto / sin cambios' },
       opcion('rol', 'Rol', O.ROLES, { requerido: true }),
-      miembro('miembro', 'Miembro vinculado', { nulo: true, ayuda: 'Obligatorio para el rol líder' }),
+      miembro('miembro', 'Miembro vinculado', { nulo: true, ayuda: 'Obligatorio para el rol miembro: sus cargos definen sus permisos' }),
       sino('activo', 'Activo', { porDefecto: true }),
       sino('login_inicial', 'Debe cambiar la contraseña al ingresar', { porDefecto: true })
     ],
@@ -197,6 +268,7 @@ export const RECURSOS = {
     singular: 'persona',
     url: '/persona',
     modulo: 'personas',
+    exportar: true,
     paginado: true,
     descripcion:
       'Ficha de toda persona. La condición indica su vínculo: persona (solo la ficha), adherente (se congrega) o miembro (automático al registrarlo como miembro).',
@@ -226,6 +298,7 @@ export const RECURSOS = {
     singular: 'miembro',
     url: '/miembro',
     modulo: 'miembros',
+    exportar: true,
     paginado: true,
     descripcion:
       'El estado cambia con el historial de membresía y el bautismo se registra con un acta. Los datos personales se editan en Personas.',
@@ -527,8 +600,8 @@ export const RECURSOS = {
   },
 
   oficiales: {
-    titulo: 'Oficiales',
-    singular: 'oficial',
+    titulo: 'Siervos',
+    singular: 'siervo',
     url: '/oficial',
     modulo: 'oficiales',
     descripcion:
@@ -559,85 +632,24 @@ export const RECURSOS = {
     ]
   },
 
-  asambleas: {
-    titulo: 'Asambleas',
-    singular: 'asamblea',
-    url: '/asamblea',
-    modulo: 'asambleas',
-    paginado: true,
-    descripcion: 'Miembro hábil: ACTIVO, sin disciplina vigente, mayor de edad y con asistencia mínima. Quórum: mitad más uno.',
-    columnas: [
-      col('fecha', 'Fecha', 'fechaHora'),
-      col('tipo', 'Tipo', 'enum'),
-      col('lugar', 'Lugar'),
-      col('acta_numero', 'Acta'),
-      col('asistentes', 'Asistentes', null, { render: (f) => (f.asistentes || []).length }),
-      col('habiles_congelados', 'Padrón congelado', 'booleano')
-    ],
-    campos: [
-      momento('fecha', 'Fecha y hora', { requerido: true }),
-      opcion('tipo', 'Tipo', O.TIPOS_ASAMBLEA, { requerido: true }),
-      texto('lugar', 'Lugar'),
-      texto('acta_numero', 'N.° de acta'),
-      largo('agenda', 'Agenda'),
-      largo('observacion', 'Observación'),
-      { nombre: '_seccion_criterios', seccion: 'Criterios de miembro hábil (vacío = valores por defecto)' },
-      numero('criterios.meses', 'Meses a revisar'),
-      numero('criterios.edad_minima', 'Edad mínima'),
-      numero('criterios.asistencia_dominical_pct', '% asistencia dominical'),
-      numero('criterios.santa_cena_pct', '% Santa Cena')
-    ],
-    filtros: [opcion('tipo', 'Tipo', O.TIPOS_ASAMBLEA), ...rango],
-    acciones: [
-      { etiqueta: 'Ver miembros hábiles', metodo: 'get', permiso: 'leer', sinConfirmar: true, mostrarResultado: true, ruta: (f) => `/asamblea/${f._id}/habiles` },
-      {
-        etiqueta: 'Congelar padrón de hábiles',
-        ruta: (f) => `/asamblea/${f._id}/habiles/congelar`,
-        visible: (f) => !f.habiles_congelados,
-        confirmar: 'Se guardará la lista actual de hábiles y dejará de recalcularse.'
-      }
-    ],
-    accionesGlobales: [
-      {
-        etiqueta: 'Consultar hábiles',
-        metodo: 'get',
-        permiso: 'leer',
-        mostrarResultado: true,
-        ruta: () => '/asamblea/habiles',
-        textoEnviar: 'Consultar',
-        campos: [
-          dia('fecha', 'A la fecha'),
-          numero('meses', 'Meses'),
-          numero('edad_minima', 'Edad mínima'),
-          numero('asistencia_dominical_pct', '% asistencia dominical'),
-          numero('santa_cena_pct', '% Santa Cena')
-        ]
-      }
-    ],
-    sublistas: [
-      {
-        titulo: 'Asistentes',
-        ruta: (r) => `/asamblea/${r._id}/asistentes`,
-        desdeRegistro: 'asistentes',
-        eliminar: (r, f) => `/asamblea/${r._id}/asistentes/${f.miembro?._id || f.miembro}`,
-        recargarAlCerrar: true,
-        columnas: [col('miembro', 'Miembro'), col('habil', 'Hábil', 'booleano'), col('registrado', 'Registrado', 'fechaHora')],
-        campos: [miembro('miembro', 'Miembro', { requerido: true })]
-      }
-    ]
-  },
-
   // ======================== Departamentos y cultos
   departamentos: {
     titulo: 'Departamentos',
     singular: 'departamento',
     url: '/departamento',
+    // Crear y renombrar: solo el administrador. Entra quien gestiona integrantes (cada uno ve los suyos)
     modulo: 'departamentos',
-    descripcion: 'Los integrantes de cada departamento se renuevan a mano. En el marcado como consistorio solo se puede agregar a pastores y ancianos.',
-    columnas: [col('description', 'Departamento'), col('es_consistorio', 'Consistorio', null, { render: (f) => (f.es_consistorio ? 'Sí' : '') })],
+    moduloLectura: 'integrantes',
+    descripcion:
+      'Los integrantes de cada departamento se renuevan a mano; su cargo (presidente, secretario, tesorero u otro) define lo que pueden hacer en el sistema. En el consistorio solo se puede agregar a pastores y ancianos.',
+    columnas: [
+      col('description', 'Departamento'),
+      col('es_consistorio', 'Tipo', null, { render: (f) => (f.es_consistorio ? 'Consistorio' : f.es_diaconia ? 'Diaconía' : '') })
+    ],
     campos: [
       texto('description', 'Nombre', { requerido: true }),
-      sino('es_consistorio', 'Es el consistorio', { ayuda: 'Solo un departamento puede serlo' })
+      sino('es_consistorio', 'Es el consistorio', { ayuda: 'Solo un departamento puede serlo' }),
+      sino('es_diaconia', 'Es la diaconía', { ayuda: 'Solo un departamento puede serlo' })
     ],
     sublistas: [
       {
@@ -693,13 +705,21 @@ export const RECURSOS = {
     url: '/servicio',
     modulo: 'servicios',
     descripcion: 'Cultos y servicios semanales. La hora de inicio permite generar los cultos automáticamente.',
-    columnas: [col('description', 'Servicio'), col('day', 'Día', 'enum'), col('begintime', 'Inicio'), col('endtime', 'Fin'), col('departament', 'Departamento')],
+    columnas: [
+      col('description', 'Servicio'),
+      col('day', 'Día', 'enum'),
+      col('begintime', 'Inicio'),
+      col('endtime', 'Fin'),
+      col('departament', 'Departamento'),
+      col('santa_cena', 'Santa Cena', 'booleano')
+    ],
     campos: [
       texto('description', 'Nombre', { requerido: true }),
       opcion('day', 'Día', O.DIAS_SEMANA, { requerido: true }),
       { ...texto('begintime', 'Hora de inicio'), tipo: 'hora', nulo: true },
       { ...texto('endtime', 'Hora de fin'), tipo: 'hora', nulo: true },
-      departamento('departament', 'Departamento', { requerido: true })
+      departamento('departament', 'Departamento', { requerido: true }),
+      sino('santa_cena', 'En sus cultos se registra la Santa Cena', { ayuda: 'Solo el culto dominical' })
     ]
   },
 
@@ -708,21 +728,29 @@ export const RECURSOS = {
     singular: 'culto',
     url: '/sesion-servicio',
     modulo: 'sesiones',
+    exportar: true,
     paginado: true,
-    descripcion: 'Cada fecha de un servicio, con su programa (director, predicador, lectura bíblica) y asistencia.',
+    descripcion:
+      'Cada fecha de un servicio, con su programa (director, predicador, lectura bíblica), su orden, sus canciones y su asistencia. Todo se completa al crear o con Editar (también en los cultos generados). La Santa Cena se registra solo en el culto dominical.',
     columnas: [
       col('date', 'Fecha', 'fechaHora'),
       col('service', 'Servicio'),
       col('programa.director', 'Director'),
       col('programa.predicador', 'Predicador'),
       col('programa.predicador.tema', 'Tema'),
-      col('programa.lectura_biblica', 'Lectura bíblica')
+      col('programa.lectura_biblica', 'Lectura bíblica'),
+      col('canciones', 'Canciones', null, { render: (f) => (f.canciones?.length ? `${f.canciones.length}` : '') })
     ],
     campos: [
       momento('date', 'Fecha y hora', { requerido: true }),
       ref('service', 'Servicio', '/servicio', { requerido: true }),
-      largo('observation', 'Observación')
+      lineas('orden_programa', 'Orden del programa', { ancho: 12, ayuda: 'Un momento por línea, en orden: Bienvenida, Alabanza, Lectura bíblica, Predicación, Ofrenda…' }),
+      lineas('canciones', 'Canciones', { ancho: 12, ayuda: 'Una canción por línea, en el orden en que se cantarán' }),
+      largo('observation', 'Observación'),
+      // Programa: opcional al crear; los cultos generados lo completan después
+      ...camposPrograma()
     ],
+    transformar: conPrograma,
     filtros: [ref('servicio', 'Servicio', '/servicio'), opcion('programa_incompleto', 'Programa incompleto', O.SI_NO), ...rango],
     accionesGlobales: [
       {
@@ -738,37 +766,13 @@ export const RECURSOS = {
       }
     ],
     acciones: [
-      {
-        etiqueta: 'Asignar programa',
-        metodo: 'put',
-        ruta: (f) => `/sesion-servicio/${f._id}/programa`,
-        descripcion: 'Para cada función indica un miembro o el nombre de un invitado (no ambos). Deja vacía la función que no quieras cambiar.',
-        campos: [
-          { nombre: '_s_dir', seccion: 'Director' },
-          miembro('director.miembro', 'Miembro'),
-          texto('director.invitado', 'o invitado'),
-          texto('director.iglesia', 'Iglesia del invitado'),
-          { nombre: '_s_pred', seccion: 'Predicador' },
-          miembro('predicador.miembro', 'Miembro'),
-          texto('predicador.invitado', 'o invitado'),
-          texto('predicador.iglesia', 'Iglesia del invitado'),
-          texto('predicador.tema', 'Tema'),
-          texto('predicador.texto_biblico', 'Texto bíblico'),
-          { nombre: '_s_lec', seccion: 'Lectura bíblica' },
-          miembro('lectura_biblica.miembro', 'Miembro'),
-          texto('lectura_biblica.invitado', 'o invitado'),
-          texto('lectura_biblica.iglesia', 'Iglesia del invitado'),
-          texto('lectura_biblica.pasaje', 'Pasaje')
-        ],
-        // Solo se envían las funciones con un miembro o un invitado
-        transformar: (b) =>
-          Object.fromEntries(Object.entries(b).filter(([, v]) => v && typeof v === 'object' && (v.miembro || v.invitado)))
-      }
+      // Programa con formato para imprimir o guardar como PDF (lo puede descargar quien ve el culto)
+      { etiqueta: 'Descargar programa (PDF)', permiso: 'leer', ejecutar: imprimirProgramaCulto }
     ],
     sublistas: [
       {
         titulo: 'Asistencia',
-        modulo: 'asistencias',
+        modulo: 'sesiones',
         ruta: () => '/asistencia',
         params: (r) => ({ sesion: r._id, limite: 100 }),
         eliminar: (r, f) => `/asistencia/${f._id}`,
@@ -778,7 +782,8 @@ export const RECURSOS = {
       },
       {
         titulo: 'Santa Cena',
-        modulo: 'asistencias',
+        modulo: 'sesiones',
+        visible: (r) => Boolean(r.service?.santa_cena),
         ruta: () => '/asistencia-santa-cena',
         params: (r) => ({ sesion: r._id, limite: 100 }),
         eliminar: (r, f) => `/asistencia-santa-cena/${f._id}`,
@@ -789,35 +794,12 @@ export const RECURSOS = {
     ]
   },
 
-  asistencias: {
-    titulo: 'Asistencia a cultos',
-    singular: 'asistencia',
-    url: '/asistencia',
-    modulo: 'asistencias',
-    paginado: true,
-    editar: false,
-    columnas: [col('sesion', 'Culto', null, { render: (f) => formatoSesion(f.sesion) }), colPersona('person')],
-    campos: [sesion('sesion', 'Culto', { requerido: true }), persona('person', 'Persona', { requerido: true })],
-    filtros: [sesion('sesion'), ref('servicio', 'Servicio', '/servicio'), persona('persona'), ...rango]
-  },
-
-  asistenciasSantaCena: {
-    titulo: 'Asistencia a Santa Cena',
-    singular: 'asistencia',
-    url: '/asistencia-santa-cena',
-    modulo: 'asistencias',
-    paginado: true,
-    editar: false,
-    columnas: [col('sesion', 'Culto', null, { render: (f) => formatoSesion(f.sesion) }), col('miembro', 'Miembro')],
-    campos: [sesion('sesion', 'Culto', { requerido: true }), miembro('miembro', 'Miembro', { requerido: true })],
-    filtros: [sesion('sesion'), ref('servicio', 'Servicio', '/servicio'), miembro('miembro'), ...rango]
-  },
-
   reuniones: {
     titulo: 'Reuniones',
     singular: 'reunión',
     url: '/reunion',
     modulo: 'reuniones',
+    exportar: true,
     paginado: true,
     descripcion: 'Reuniones de departamentos (incluido el Consistorio) con sus asistentes.',
     columnas: [col('date', 'Fecha', 'fechaHora'), col('subject', 'Asunto'), col('typemeeting', 'Tipo'), col('departament', 'Departamento')],
@@ -858,11 +840,13 @@ export const RECURSOS = {
     titulo: 'Eventos',
     singular: 'evento',
     url: '/calendario/eventos',
-    modulo: 'calendario',
+    modulo: 'eventos',
+    exportar: true,
     paginado: true,
     descripcion: 'Vigilias, campañas, retiros, aniversarios, conferencias…',
     columnas: [
       col('fecha_inicio', 'Inicio', 'fechaHora'),
+      col('fecha_fin', 'Fin', 'fechaHora'),
       col('titulo', 'Título'),
       col('tipo', 'Tipo', 'enum'),
       col('lugar', 'Lugar'),
@@ -890,6 +874,7 @@ export const RECURSOS = {
     titulo: 'Inventario',
     singular: 'bien',
     url: '/inventario',
+    exportar: true,
     modulo: 'inventario',
     paginado: true,
     descripcion: 'La cantidad solo cambia con movimientos (entrada, baja, préstamo, devolución).',
@@ -928,6 +913,8 @@ export const RECURSOS = {
     sublistas: [
       {
         titulo: 'Movimientos',
+        // Préstamos, entradas, bajas y devoluciones: la diaconía, para los bienes de toda la iglesia
+        modulo: 'movimientosInventario',
         ruta: (r) => `/inventario/${r._id}/movimientos`,
         params: { limite: 100 },
         recargarAlCerrar: true,
@@ -962,7 +949,8 @@ export const RECURSOS = {
   prestamos: {
     titulo: 'Préstamos',
     url: '/inventario/prestamos',
-    modulo: 'inventario',
+    exportar: true,
+    modulo: 'movimientosInventario',
     paginado: true,
     crear: false,
     editar: false,
@@ -982,7 +970,8 @@ export const RECURSOS = {
   movimientosInventario: {
     titulo: 'Movimientos de inventario',
     url: '/inventario/movimientos',
-    modulo: 'inventario',
+    exportar: true,
+    modulo: 'movimientosInventario',
     paginado: true,
     crear: false,
     editar: false,
@@ -996,7 +985,7 @@ export const RECURSOS = {
     titulo: 'Fondos',
     singular: 'fondo',
     url: '/finanzas/fondos',
-    modulo: 'finanzas',
+    modulo: 'fondos',
     descripcion: 'Caja, banco, misiones o fondo de un departamento. El saldo se calcula con los movimientos.',
     columnas: [
       col('nombre', 'Fondo'),
@@ -1024,7 +1013,7 @@ export const RECURSOS = {
     titulo: 'Categorías financieras',
     singular: 'categoría',
     url: '/finanzas/categorias',
-    modulo: 'finanzas',
+    modulo: 'categoriasFinancieras',
     columnas: [col('description', 'Categoría'), col('tipo', 'Tipo', 'enum')],
     campos: [texto('description', 'Nombre', { requerido: true }), opcion('tipo', 'Tipo', O.TIPOS_CATEGORIA_FIN, { requerido: true })],
     filtros: [opcion('tipo', 'Tipo', O.TIPOS_CATEGORIA_FIN)]
@@ -1034,11 +1023,14 @@ export const RECURSOS = {
     titulo: 'Movimientos financieros',
     singular: 'movimiento',
     url: '/finanzas/movimientos',
-    modulo: 'finanzas',
+    modulo: 'movimientosFinancieros',
+    exportar: true,
     paginado: true,
     editar: false,
     eliminar: false,
-    descripcion: 'Ingresos, egresos y transferencias. No se editan ni se borran: se anulan con motivo.',
+    descripcion:
+      'Ingresos, egresos y transferencias. No se editan ni se borran: se anulan con motivo. ' +
+      'Cada tesorero registra y anula en los fondos de su departamento; el del consistorio, en los de la iglesia.',
     columnas: [
       col('fecha', 'Fecha', 'fecha'),
       col('tipo', 'Tipo', 'enum'),
@@ -1054,15 +1046,18 @@ export const RECURSOS = {
       opcion('tipo', 'Tipo', O.TIPOS_MOV_FIN, { requerido: true }),
       dia('fecha', 'Fecha', { requerido: true }),
       numero('monto', 'Monto (S/)', { requerido: true, min: 0.01 }),
-      ref('fondo', 'Fondo', '/finanzas/fondos', { requerido: true, params: { activo: true } }),
-      ref('fondo_destino', 'Fondo destino', '/finanzas/fondos', { requerido: true, params: { activo: true }, visible: (v) => v.tipo === 'transferencia' }),
+      ref('fondo', 'Fondo', '/finanzas/fondos', { requerido: true, params: fondosParaRegistrar }),
+      ref('fondo_destino', 'Fondo destino', '/finanzas/fondos', { requerido: true, params: fondosParaRegistrar, visible: (v) => v.tipo === 'transferencia' }),
       opcion('clase', 'Clase de ingreso', O.CLASES_INGRESO, { requerido: true, visible: (v) => v.tipo === 'ingreso' }),
       ref('categoria', 'Categoría', '/finanzas/categorias', {
         requerido: true,
         params: (v) => ({ tipo: v.tipo === 'egreso' ? 'egreso' : 'ingreso' }),
         visible: (v) => v.tipo === 'egreso' || (v.tipo === 'ingreso' && v.clase === 'otro')
       }),
-      miembro('miembro', 'Diezmante (vacío = anónimo)', { visible: (v) => v.tipo === 'ingreso' && v.clase === 'diezmo' }),
+      // Solo quien puede ver los diezmos con nombre (tesorero de la iglesia) registra al diezmante
+      miembro('miembro', 'Diezmante (vacío = anónimo)', {
+        visible: (v) => v.tipo === 'ingreso' && v.clase === 'diezmo' && puedeEnSesion('diezmos', 'leer')
+      }),
       sesion('sesion', 'Culto (opcional)', { visible: (v) => v.tipo === 'ingreso' }),
       opcion('medio_pago', 'Medio de pago', O.MEDIOS_PAGO),
       texto('beneficiario', 'Beneficiario', { visible: (v) => v.tipo === 'egreso' }),
@@ -1079,26 +1074,37 @@ export const RECURSOS = {
       opcion('incluir_anulados', 'Incluir anulados', O.SI_NO),
       ...rango
     ],
-    acciones: [anular('/finanzas/movimientos', 'anulado')]
+    acciones: [{ ...anular('/finanzas/movimientos', 'anulado'), visible: (f) => !f.anulado && esFondoPropio(f) }]
   },
 
   cierres: {
     titulo: 'Cierres mensuales',
     singular: 'cierre',
     url: '/finanzas/cierres',
-    modulo: 'finanzas',
-    idCampo: 'periodo',
+    modulo: 'cierres',
     editar: false,
     eliminar: false,
-    descripcion: 'Cerrar un mes bloquea sus movimientos y guarda los saldos. Se cierra en orden; solo un administrador reabre el último.',
-    columnas: [col('periodo', 'Periodo'), col('fecha_cierre', 'Cerrado el', 'fechaHora'), col('cerrado_por', 'Cerrado por'), col('observacion', 'Observación')],
-    campos: [texto('periodo', 'Periodo (AAAA-MM)', { requerido: true }), largo('observacion', 'Observación')],
+    descripcion:
+      'Cada tesorero cierra el mes de sus fondos: el de un departamento, los de ese departamento; el tesorero de la iglesia (consistorio), los fondos sin departamento. Cerrar bloquea esos movimientos y guarda los saldos. Se cierra en orden; solo un administrador reabre el último.',
+    columnas: [
+      col('periodo', 'Periodo'),
+      col('departamento', 'De', null, { render: (f) => etiqueta(f.departamento) || 'La iglesia (fondos sin departamento)' }),
+      col('fecha_cierre', 'Cerrado el', 'fechaHora'),
+      col('cerrado_por', 'Cerrado por'),
+      col('observacion', 'Observación')
+    ],
+    campos: [
+      texto('periodo', 'Periodo (AAAA-MM)', { requerido: true }),
+      departamento('departamento', 'Departamento', { nulo: true, ayuda: 'Vacío = fondos de la iglesia (tesorero del consistorio)' }),
+      largo('observacion', 'Observación')
+    ],
+    filtros: [texto('periodo', 'Periodo (AAAA-MM)'), departamento('departamento')],
     acciones: [
       {
         etiqueta: 'Reabrir',
         peligro: true,
         modulo: 'cierresReabrir',
-        ruta: (f) => `/finanzas/cierres/${f.periodo}/reabrir`,
+        ruta: (f) => `/finanzas/cierres/${f._id}/reabrir`,
         campos: [largo('motivo', 'Motivo', { requerido: true, ayuda: 'Mínimo 5 caracteres' })]
       }
     ]

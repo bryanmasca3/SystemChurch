@@ -9,6 +9,7 @@ export default function Recurso() {
   const { clave } = useParams();
   const { puede } = useAuth();
   const config = RECURSOS[clave];
-  if (!config || !puede(config.modulo, 'leer')) return <Page404 />;
+  // moduloLectura: cuando quien entra a la pantalla no es quien la edita (p. ej. Departamentos)
+  if (!config || !puede(config.moduloLectura || config.modulo, 'leer')) return <Page404 />;
   return <RecursoPage key={clave} config={config} />;
 }

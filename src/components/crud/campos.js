@@ -9,7 +9,8 @@ import { escribirRuta, leerRuta } from '../../utils/formato';
  *   visible: (valores, registro) => boolean, ancho: 6 | 12
  * }
  * Tipos: texto, textoLargo, numero, correo, contrasena, fecha, fechaHora, hora, booleano,
- *        opciones, ref, lista (arreglo de textos separados por coma)
+ *        opciones, ref, lista (arreglo de textos separados por coma),
+ *        lineas (arreglo de textos, uno por línea y en orden: canciones, orden del culto...)
  */
 
 const OFFSET_PERU = '-05:00';
@@ -64,6 +65,9 @@ export const valoresIniciales = (campos, registro) => {
       case 'lista':
         r = Array.isArray(v) ? v.join(', ') : v || '';
         break;
+      case 'lineas':
+        r = Array.isArray(v) ? v.join('\n') : v || '';
+        break;
       default:
         r = v == null ? '' : String(v);
     }
@@ -88,6 +92,13 @@ const aApi = (c, v) => {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
+    case 'lineas': {
+      const lineas = String(v)
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      return lineas.length ? lineas : undefined;
+    }
     case 'contrasena':
     case 'texto':
     case 'textoLargo':
@@ -114,7 +125,7 @@ export const construirBody = (campos, valores, modo, iniciales) => {
       if (c.tipo === 'booleano') api = false;
       else if (c.nulo) api = null;
       else if (['texto', 'textoLargo'].includes(c.tipo)) api = '';
-      else if (c.tipo === 'lista' || c.multiple) api = [];
+      else if (c.tipo === 'lista' || c.tipo === 'lineas' || c.multiple) api = [];
       else return;
     }
     escribirRuta(body, c.nombre, api);

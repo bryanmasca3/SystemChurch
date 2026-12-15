@@ -2,11 +2,14 @@ import PropTypes from 'prop-types';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 import plusFill from '@iconify/icons-eva/plus-fill';
+import printerFill from '@iconify/icons-eva/printer-fill';
+import downloadFill from '@iconify/icons-eva/download-fill';
 import {
   Alert,
   Box,
   Button,
   Card,
+  CircularProgress,
   Container,
   Dialog,
   DialogActions,
@@ -18,7 +21,7 @@ import {
   Typography
 } from '@mui/material';
 import Page from '../Page';
-import cliente, { mensajeError, normalizarListado } from '../../api/cliente';
+import cliente, { listarTodo, mensajeError, normalizarListado } from '../../api/cliente';
 import { useAuth } from '../../contexts/AuthContext';
 import { etiqueta } from '../../utils/formato';
 import TablaDatos from './TablaDatos';
@@ -27,6 +30,9 @@ import SubListaDialog from './SubListaDialog';
 import Confirmar from './Confirmar';
 import Campo from './Campo';
 import ResultadoVista from './ResultadoVista';
+import exportarExcel from '../../utils/exportarExcel';
+import { htmlTabla, imprimirHtml } from '../../utils/imprimir';
+import { filtrosAplicados } from '../../utils/filtrosTexto';
 
 const parametrosFiltro = (valores) =>
   Object.fromEntries(Object.entries(valores).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length)));
@@ -52,7 +58,9 @@ export default function RecursoPage({ config }) {
     accionesGlobales = [],
     sublistas = [],
     descripcion,
-    paramsFijos
+    paramsFijos,
+    // true = botones "Exportar a Excel" e "Imprimir / PDF" (de todos los registros que cumplen los filtros)
+    exportar
   } = config;
 
   const [filas, setFilas] = useState([]);
@@ -68,6 +76,7 @@ export default function RecursoPage({ config }) {
   const [form, setForm] = useState(null); // { modo, registro }
   const [accion, setAccion] = useState(null); // { def, registro }
   const [sublista, setSublista] = useState(null); // { def, registro }
+  const [exportando, setExportando] = useState(''); // 'excel' | 'pdf' | ''
   const [borrar, setBorrar] = useState(null);
   const [detalle, setDetalle] = useState(null);
 
@@ -81,7 +90,8 @@ export default function RecursoPage({ config }) {
   const escribe = puede(modulo, 'escribir');
   const puedeCrear = escribe && config.crear !== false && campos.length > 0;
   const puedeEditar = escribe && config.editar !== false && (camposEditar || campos).length > 0;
-  const puedeEliminar = escribe && config.eliminar !== false;
+  // Eliminar: solo el administrador (los demás corrigen editando o anulando)
+  const puedeEliminar = puede(modulo, 'eliminar') && config.eliminar !== false;
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -111,7 +121,7 @@ export default function RecursoPage({ config }) {
     { etiqueta: 'Ver detalle', onClick: (fila) => setDetalle(fila) },
     ...sublistas
       .filter((s) => puede(s.moduloLectura || s.modulo || modulo, 'leer'))
-      .map((s) => ({ etiqueta: s.titulo, onClick: (fila) => setSublista({ def: s, registro: fila }) })),
+      .map((s) => ({ etiqueta: s.titulo, visible: s.visible, onClick: (fila) => setSublista({ def: s, registro: fila }) })),
     ...(puedeEditar
       ? [{ etiqueta: 'Editar', visible: config.puedeEditarFila, onClick: (fila) => setForm({ modo: 'editar', registro: fila }) }]
       : []),
@@ -121,13 +131,35 @@ export default function RecursoPage({ config }) {
         etiqueta: a.etiqueta,
         peligro: a.peligro,
         visible: a.visible,
-        onClick: (fila) =>
-          a.sinConfirmar
+        onClick: (fila) => {
+          // `ejecutar`: acción que se resuelve en el navegador, sin llamar a la API (p. ej. imprimir)
+          if (a.ejecutar) return a.ejecutar(fila);
+          return a.sinConfirmar
             ? ejecutarAccion(a, fila).catch((e) => setError(mensajeError(e)))
-            : setAccion({ def: a, registro: fila })
+            : setAccion({ def: a, registro: fila });
+        }
       })),
     ...(puedeEliminar ? [{ etiqueta: 'Eliminar', peligro: true, onClick: (fila) => setBorrar(fila) }] : [])
   ];
+
+  /** Todos los registros con los filtros aplicados (no solo la página visible). */
+  const exportarComo = async (formato) => {
+    setExportando(formato);
+    setError('');
+    try {
+      const todas = await listarTodo(url, { ...paramsFijos, ...parametrosFiltro(filtroAplicado) });
+      const filtrosTexto = filtrosAplicados(filtros, filtroAplicado);
+      if (formato === 'excel') {
+        await exportarExcel({ titulo, secciones: [{ titulo, filas: (d) => d, columnas }], datos: todas, filtros: filtrosTexto });
+      } else {
+        imprimirHtml(htmlTabla({ titulo, columnas, filas: todas, filtros: filtrosTexto }));
+      }
+    } catch (e) {
+      setError(`No se pudo exportar: ${mensajeError(e)}`);
+    } finally {
+      setExportando('');
+    }
+  };
 
   const ejecutarAccion = async (def, registro, body) => {
     const metodo = def.metodo || 'post';
@@ -152,6 +184,26 @@ export default function RecursoPage({ config }) {
             )}
           </Box>
           <Stack direction="row" spacing={1} flexWrap="wrap">
+            {exportar && (
+              <>
+                <Button
+                  variant="outlined"
+                  startIcon={exportando === 'excel' ? <CircularProgress size={16} /> : <Icon icon={downloadFill} />}
+                  onClick={() => exportarComo('excel')}
+                  disabled={Boolean(exportando) || cargando}
+                >
+                  Exportar a Excel
+                </Button>
+                <Button
+                  variant="outlined"
+                  startIcon={exportando === 'pdf' ? <CircularProgress size={16} /> : <Icon icon={printerFill} />}
+                  onClick={() => exportarComo('pdf')}
+                  disabled={Boolean(exportando) || cargando}
+                >
+                  Imprimir / PDF
+                </Button>
+              </>
+            )}
             {accionesGlobales.filter(permitido).map((a) => (
               <Button
                 key={a.etiqueta}

@@ -42,7 +42,7 @@ export const CONSULTAS = {
   padron: {
     titulo: 'Padrón de miembros',
     url: '/membresia/padron',
-    modulo: 'membresia',
+    modulo: 'padron',
     campos: [{ nombre: 'estado', etiqueta: 'Estado', tipo: 'ref', url: '/catalogo/estado' }],
     secciones: [
       {
@@ -76,61 +76,10 @@ export const CONSULTAS = {
       }
     ]
   },
-  crecimiento: {
-    titulo: 'Crecimiento y decrecimiento',
-    url: '/membresia/crecimiento',
-    modulo: 'membresia',
-    campos: [periodo('desde', 'Desde'), periodo('hasta', 'Hasta')],
-    secciones: [
-      {
-        titulo: 'Variación del periodo',
-        datos: [
-          dato('Desde', (d) => d.desde),
-          dato('Hasta', (d) => d.hasta),
-          dato('Variación de miembros activos', (d) => d.variacion?.miembros_activos, 'numero'),
-          dato('Variación (%)', (d) => d.variacion?.pct, 'numero'),
-          dato('Altas', (d) => d.variacion?.altas, 'numero'),
-          dato('Bajas', (d) => d.variacion?.bajas, 'numero')
-        ]
-      },
-      {
-        titulo: 'Por mes',
-        filas: (d) => d.meses,
-        columnas: [
-          col('periodo', 'Mes'),
-          col('miembros_activos', 'Miembros activos', 'numero'),
-          col('altas', 'Altas', 'numero'),
-          col('bajas', 'Bajas', 'numero'),
-          col('neto', 'Neto', 'numero'),
-          col('domingos', 'Domingos con culto', 'numero'),
-          col('asistencia_promedio_dominical', 'Asistencia promedio', 'numero')
-        ]
-      }
-    ]
-  },
-  resumenMembresia: {
-    titulo: 'Resumen anual de membresía',
-    url: '/membresia/resumen',
-    modulo: 'membresia',
-    campos: [anio],
-    secciones: [
-      {
-        titulo: 'Movimientos de membresía del año',
-        filas: (d) => deMapa(d.eventos, 'evento'),
-        columnas: [col('evento', 'Evento', 'enum'), col('cantidad', 'Cantidad', 'numero')],
-        vacio: 'Sin movimientos en el año'
-      },
-      {
-        titulo: 'Miembros por estado (actual)',
-        filas: (d) => d.miembros_por_estado,
-        columnas: [col('estado', 'Estado'), col('cantidad', 'Cantidad', 'numero')]
-      }
-    ]
-  },
   dones: {
     titulo: 'Dones, capacidades y profesiones',
     url: '/persona/dones',
-    modulo: 'personas',
+    modulo: 'dones',
     secciones: [
       {
         titulo: 'Dones espirituales (miembros)',
@@ -157,7 +106,7 @@ export const CONSULTAS = {
   composicion: {
     titulo: 'Composición eclesial',
     url: '/oficial/composicion',
-    modulo: 'oficiales',
+    modulo: 'composicion',
     descripcion: 'Consistorio, oficiales en funciones, oficios de cada miembro y directiva de cada departamento.',
     secciones: [
       {
@@ -213,11 +162,24 @@ export const CONSULTAS = {
     titulo: 'Calendario',
     url: '/calendario',
     modulo: 'calendario',
-    descripcion: 'Cultos (con su programa y funciones pendientes) y eventos.',
+    descripcion:
+      'Cultos (con su programa y funciones pendientes), reuniones y eventos de toda la iglesia y de todos los departamentos. Sin fechas muestra el mes actual.',
     campos: [
       { nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha' },
       { nombre: 'hasta', etiqueta: 'Hasta', tipo: 'fecha' },
-      { nombre: 'departamento', etiqueta: 'Departamento', tipo: 'ref', url: '/departamento' }
+      // Todos los departamentos (no solo los propios): el calendario muestra todo de todos
+      { nombre: 'departamento', etiqueta: 'Departamento', tipo: 'ref', url: '/calendario/departamentos', textoVacio: 'Todos' },
+      {
+        nombre: 'tipo',
+        etiqueta: 'Tipo',
+        tipo: 'opciones',
+        textoVacio: 'Todos',
+        opciones: [
+          { valor: 'evento', etiqueta: 'Evento' },
+          { valor: 'reunion', etiqueta: 'Reunión' },
+          { valor: 'culto', etiqueta: 'Culto' }
+        ]
+      }
     ],
     secciones: [
       {
@@ -226,6 +188,7 @@ export const CONSULTAS = {
           dato('Desde', (d) => d.desde, 'fecha'),
           dato('Hasta', (d) => d.hasta, 'fecha'),
           dato('Cultos', (d) => d.cultos, 'numero'),
+          dato('Reuniones', (d) => d.reuniones, 'numero'),
           dato('Eventos', (d) => d.eventos, 'numero'),
           dato('Cultos con programa incompleto', (d) => d.cultos_con_programa_incompleto, 'numero')
         ]
@@ -235,8 +198,8 @@ export const CONSULTAS = {
         filas: (d) => d.items,
         columnas: [
           col('fecha_inicio', 'Fecha', 'fechaHora'),
-          col('tipo', 'Tipo', 'enum'),
-          col('titulo', 'Actividad'),
+          col('tipo', 'Tipo', null, { render: (f) => ({ culto: 'Culto', reunion: 'Reunión', evento: 'Evento' }[f.tipo] || f.tipo) }),
+          col('titulo', 'Actividad', null, { render: (f) => (f.tipo_reunion ? `${f.titulo} (${f.tipo_reunion})` : f.titulo) }),
           col('departamento', 'Departamento'),
           col('lugar', 'Lugar'),
           col('programa', 'Programa', null, { render: (f) => programaTexto(f.programa) }),
@@ -272,7 +235,7 @@ export const CONSULTAS = {
   pastoralResumen: {
     titulo: 'Tablero pastoral',
     url: '/pastoral/resumen',
-    modulo: 'visitas',
+    modulo: 'tablero',
     secciones: [
       {
         titulo: 'Este mes',
@@ -300,7 +263,7 @@ export const CONSULTAS = {
   alertas: {
     titulo: 'Alertas de inasistencia',
     url: '/pastoral/alertas',
-    modulo: 'visitas',
+    modulo: 'alertas',
     descripcion: 'Miembros activos que faltaron a los últimos domingos con culto.',
     campos: [{ nombre: 'domingos', etiqueta: 'Domingos', tipo: 'numero', porDefecto: '4' }],
     secciones: [
@@ -328,39 +291,21 @@ export const CONSULTAS = {
       }
     ]
   },
-  inventarioResumen: {
-    titulo: 'Resumen de inventario',
-    url: '/inventario/resumen',
-    modulo: 'inventario',
-    secciones: [
-      {
-        titulo: 'Totales',
-        datos: [
-          dato('Bienes', (d) => d.bienes, 'numero'),
-          dato('Unidades', (d) => d.unidades, 'numero'),
-          dato('Unidades prestadas', (d) => d.prestadas, 'numero'),
-          dato('Valor total', (d) => d.valor_total, 'moneda'),
-          dato('En mal estado', (d) => d.en_mal_estado, 'numero'),
-          dato('Préstamos vencidos', (d) => d.prestamos_vencidos, 'numero')
-        ]
-      },
-      {
-        titulo: 'Por categoría',
-        filas: (d) => d.por_categoria,
-        columnas: [col('categoria', 'Categoría'), col('bienes', 'Bienes', 'numero'), col('unidades', 'Unidades', 'numero')]
-      }
-    ]
-  },
   inventarioAnual: {
     titulo: 'Inventario anual de bienes',
     url: '/inventario/reporte-anual',
-    modulo: 'inventario',
-    campos: [anio],
+    modulo: 'inventarioAnual',
+    campos: [
+      anio,
+      // Todos (vacío), los bienes de la iglesia (sin departamento) o los de un departamento
+      { nombre: 'departamento', etiqueta: 'Departamento', tipo: 'ref', url: '/inventario/reporte-anual/departamentos', textoVacio: 'Todos' }
+    ],
     secciones: [
       {
         titulo: 'Totales del año',
         datos: [
           dato('Año', (d) => d.anio),
+          dato('Departamento', (d) => d.departamento),
           dato('Bienes', (d) => d.bienes, 'numero'),
           dato('Cantidad al inicio', (d) => d.totales?.cantidad_inicio, 'numero'),
           dato('Entradas', (d) => d.totales?.entradas, 'numero'),
@@ -393,7 +338,7 @@ export const CONSULTAS = {
   finanzasMensual: {
     titulo: 'Reporte financiero mensual',
     url: '/finanzas/reportes/mensual',
-    modulo: 'finanzas',
+    modulo: 'reportesFinancieros',
     descripcion: 'Informe al consistorio.',
     campos: [periodo('periodo', 'Periodo', { requerido: true, porDefecto: periodoActual })],
     secciones: [
@@ -429,7 +374,7 @@ export const CONSULTAS = {
   finanzasAnual: {
     titulo: 'Reporte financiero anual',
     url: '/finanzas/reportes/anual',
-    modulo: 'finanzas',
+    modulo: 'reportesFinancieros',
     campos: [anio],
     secciones: [
       {
