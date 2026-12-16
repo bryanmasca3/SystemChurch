@@ -94,7 +94,8 @@ const typography = {
     fontWeight: 700,
     lineHeight: 24 / 14,
     fontSize: pxToRem(14),
-    textTransform: 'capitalize'
+    // En español solo va mayúscula la primera palabra: "Exportar a Excel", no "Exportar A Excel"
+    textTransform: 'none'
   }
 };
 

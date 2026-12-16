@@ -10,6 +10,8 @@ import Inicio from './pages/Inicio';
 import Recurso from './pages/Recurso';
 import Consulta from './pages/Consulta';
 import CambiarContrasena from './pages/CambiarContrasena';
+import MisPermisos from './pages/MisPermisos';
+import TomarAsistencia from './pages/TomarAsistencia';
 import NotFound from './pages/Page404';
 import { useAuth } from './contexts/AuthContext';
 
@@ -56,6 +58,8 @@ export default function Router() {
         { path: 'r/:clave', element: <Recurso /> },
         { path: 'c/:clave', element: <Consulta /> },
         { path: 'contrasena', element: <CambiarContrasena /> },
+        { path: 'permisos', element: <MisPermisos /> },
+        { path: 'asistencia', element: <TomarAsistencia /> },
         { path: '*', element: <NotFound /> }
       ]
     },

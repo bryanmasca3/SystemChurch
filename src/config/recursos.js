@@ -6,7 +6,7 @@
  */
 import * as O from './opciones';
 import { etiqueta, fecha, fechaHora, enumTexto, moneda } from '../utils/formato';
-import { alcanceDeEscritura, puedeEnSesion } from '../contexts/AuthContext';
+import { alcanceDeEscritura, escribeEnDepartamento, puedeEnSesion } from '../contexts/AuthContext';
 import { imprimirProgramaCulto } from '../utils/programaCulto';
 
 // ---------------------------------------------------------------- ayudantes de campos
@@ -113,6 +113,12 @@ const esFondoPropio = (mov) => {
   };
   return alcanza(mov.fondo) && alcanza(mov.fondo_destino);
 };
+
+// ---------------------------------------------------------------- cultos
+
+const idDe = (v) => (v && typeof v === 'object' ? v._id : v);
+/** Departamento que registra la asistencia de un culto: el asignado en el servicio o el del servicio. */
+export const departamentoAsistencia = (culto) => idDe(culto.service?.asistencia_departamento) || idDe(culto.service?.departament);
 
 // ---------------------------------------------------------------- personas
 
@@ -644,12 +650,15 @@ export const RECURSOS = {
       'Los integrantes de cada departamento se renuevan a mano; su cargo (presidente, secretario, tesorero u otro) define lo que pueden hacer en el sistema. En el consistorio solo se puede agregar a pastores y ancianos.',
     columnas: [
       col('description', 'Departamento'),
-      col('es_consistorio', 'Tipo', null, { render: (f) => (f.es_consistorio ? 'Consistorio' : f.es_diaconia ? 'Diaconía' : '') })
+      col('es_consistorio', 'Tipo', null, {
+        render: (f) => (f.es_consistorio ? 'Consistorio' : f.es_diaconia ? 'Diaconía' : f.es_liturgia ? 'Ministerio de Liturgia' : '')
+      })
     ],
     campos: [
       texto('description', 'Nombre', { requerido: true }),
       sino('es_consistorio', 'Es el consistorio', { ayuda: 'Solo un departamento puede serlo' }),
-      sino('es_diaconia', 'Es la diaconía', { ayuda: 'Solo un departamento puede serlo' })
+      sino('es_diaconia', 'Es la diaconía', { ayuda: 'Solo un departamento puede serlo' }),
+      sino('es_liturgia', 'Es el Ministerio de Liturgia', { ayuda: 'Solo uno. Con la diaconía, asigna los turnos de limpieza' })
     ],
     sublistas: [
       {
@@ -711,6 +720,7 @@ export const RECURSOS = {
       col('begintime', 'Inicio'),
       col('endtime', 'Fin'),
       col('departament', 'Departamento'),
+      col('asistencia_departamento', 'Asistencia a cargo de', null, { render: (f) => etiqueta(f.asistencia_departamento) || etiqueta(f.departament) }),
       col('santa_cena', 'Santa Cena', 'booleano')
     ],
     campos: [
@@ -719,7 +729,11 @@ export const RECURSOS = {
       { ...texto('begintime', 'Hora de inicio'), tipo: 'hora', nulo: true },
       { ...texto('endtime', 'Hora de fin'), tipo: 'hora', nulo: true },
       departamento('departament', 'Departamento', { requerido: true }),
-      sino('santa_cena', 'En sus cultos se registra la Santa Cena', { ayuda: 'Solo el culto dominical' })
+      sino('santa_cena', 'En sus cultos se registra la Santa Cena', { ayuda: 'Solo el culto dominical' }),
+      departamento('asistencia_departamento', 'Asistencia a cargo de', {
+        nulo: true,
+        ayuda: 'Quién registra la asistencia y la Santa Cena. Vacío = el mismo departamento del servicio'
+      })
     ]
   },
 
@@ -767,12 +781,21 @@ export const RECURSOS = {
     ],
     acciones: [
       // Programa con formato para imprimir o guardar como PDF (lo puede descargar quien ve el culto)
-      { etiqueta: 'Descargar programa (PDF)', permiso: 'leer', ejecutar: imprimirProgramaCulto }
+      { etiqueta: 'Descargar programa (PDF)', permiso: 'leer', ejecutar: imprimirProgramaCulto },
+      // Pantalla rápida para el celular (solo a quien lleva la asistencia de ese culto)
+      {
+        etiqueta: 'Tomar asistencia (rápida)',
+        visible: (f) => escribeEnDepartamento('sesiones', departamentoAsistencia(f)),
+        ejecutar: (f) => window.location.assign(`/dashboard/asistencia?sesion=${f._id}`)
+      }
     ],
+    // Programa: el departamento del servicio. Asistencia y Santa Cena: el que la tiene a cargo.
+    puedeEditarFila: (f) => escribeEnDepartamento('sesiones', idDe(f.service?.departament)),
     sublistas: [
       {
         titulo: 'Asistencia',
         modulo: 'sesiones',
+        puedeEscribir: (r) => escribeEnDepartamento('sesiones', departamentoAsistencia(r)),
         ruta: () => '/asistencia',
         params: (r) => ({ sesion: r._id, limite: 100 }),
         eliminar: (r, f) => `/asistencia/${f._id}`,
@@ -783,6 +806,7 @@ export const RECURSOS = {
       {
         titulo: 'Santa Cena',
         modulo: 'sesiones',
+        puedeEscribir: (r) => escribeEnDepartamento('sesiones', departamentoAsistencia(r)),
         visible: (r) => Boolean(r.service?.santa_cena),
         ruta: () => '/asistencia-santa-cena',
         params: (r) => ({ sesion: r._id, limite: 100 }),
@@ -829,8 +853,19 @@ export const RECURSOS = {
     url: '/rol-limpieza',
     modulo: 'rolLimpieza',
     paginado: true,
-    columnas: [col('date', 'Fecha', 'fecha'), col('membermain', 'Responsable')],
-    campos: [dia('date', 'Fecha', { requerido: true }), miembro('membermain', 'Responsable', { requerido: true })],
+    descripcion:
+      'Un turno por fecha, asignado a mano (normalmente a dos miembros), como el programa de un culto. Lo asignan la diaconía y el Ministerio de Liturgia. Aparece en Mis asignaciones y en los recordatorios de la semana.',
+    columnas: [
+      col('date', 'Fecha', 'fecha'),
+      col('responsables', 'Quiénes limpian', null, { render: (f) => etiqueta(f.responsables) }),
+      col('observacion', 'Observación')
+    ],
+    campos: [
+      dia('date', 'Fecha', { requerido: true }),
+      miembro('responsables', 'Quiénes limpian', { requerido: true, multiple: true, ancho: 12, ayuda: 'Normalmente dos miembros' }),
+      largo('observacion', 'Observación')
+    ],
+    filtros: [miembro('miembro', 'Miembro'), dia('desde', 'Desde'), dia('hasta', 'Hasta')],
     accionesGlobales: [
       { etiqueta: 'Turno actual', metodo: 'get', permiso: 'leer', sinConfirmar: true, mostrarResultado: true, ruta: () => '/rol-limpieza/actual' }
     ]

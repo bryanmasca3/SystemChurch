@@ -3,7 +3,7 @@
  * (se envían tal cual como query) y muestra la respuesta con ResultadoVista.
  * Sin `campos` obligatorios, la consulta se ejecuta al abrir la página.
  */
-import { enumTexto, etiqueta } from '../utils/formato';
+import { enumTexto, etiqueta, fecha, fechaHora } from '../utils/formato';
 
 const anioActual = String(new Date().getFullYear());
 const periodoActual = new Date().toISOString().slice(0, 7);
@@ -214,16 +214,17 @@ export const CONSULTAS = {
     titulo: 'Mis asignaciones',
     url: '/calendario/mis-asignaciones',
     modulo: 'calendario',
-    descripcion: 'Cuándo te toca dirigir, predicar o leer.',
+    descripcion: 'Cuándo te toca dirigir, predicar, leer o limpiar el templo.',
     campos: [{ nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha' }],
     secciones: [
       {
         titulo: 'Mis asignaciones',
         filas: (d) => d,
         columnas: [
-          col('fecha', 'Fecha', 'fechaHora'),
-          col('servicio', 'Culto'),
+          col('fecha', 'Fecha', null, { render: (f) => (f.funcion === 'limpieza' ? fecha(f.fecha) : fechaHora(f.fecha)) }),
+          col('servicio', 'Culto o actividad'),
           col('funcion_etiqueta', 'Función'),
+          col('con', 'Con'),
           col('tema', 'Tema'),
           col('texto_biblico', 'Texto bíblico'),
           col('pasaje', 'Pasaje')

@@ -21,6 +21,16 @@ describe('Recordatorios', () => {
     expect(enlaceWhatsApp('963211646', msg)).toMatch(/^https:\/\/wa\.me\/51963211646\?text=Hola%20Godofredo/);
   });
 
+  it('arma el mensaje de la limpieza, sin hora y con su compañero', () => {
+    const msg = mensajeRecordatorio(
+      { nombre: 'Rosa Quispe', funcion: 'limpieza', fecha: '2026-12-19T05:00:00.000Z', con: 'Juan Pérez' },
+      'Iglesia Evangélica Peruana · San Martín'
+    );
+    expect(msg).toBe(
+      'Hola Rosa, te recordamos que el sábado, 19 de diciembre te toca la limpieza del templo junto con Juan Pérez. ¡Dios te bendiga! — Iglesia Evangélica Peruana · San Martín'
+    );
+  });
+
   it('dice hoy, mañana o el día de la semana', () => {
     const ahora = new Date('2026-12-09T15:00:00.000Z'); // miércoles en Lima
     expect(diaRelativo('2026-12-09T23:00:00.000Z', ahora)).toBe('Hoy');

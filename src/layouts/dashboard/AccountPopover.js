@@ -2,6 +2,7 @@ import { Icon } from '@iconify/react';
 import { useRef, useState } from 'react';
 import homeFill from '@iconify/icons-eva/home-fill';
 import lockFill from '@iconify/icons-eva/lock-fill';
+import shieldFill from '@iconify/icons-eva/shield-fill';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 // material
 import { alpha } from '@mui/material/styles';
@@ -15,6 +16,7 @@ import { enumTexto } from '../../utils/formato';
 
 const MENU_OPTIONS = [
   { label: 'Inicio', icon: homeFill, linkTo: '/dashboard/inicio' },
+  { label: 'Mis permisos', icon: shieldFill, linkTo: '/dashboard/permisos' },
   { label: 'Cambiar contraseña', icon: lockFill, linkTo: '/dashboard/contrasena' }
 ];
 

@@ -53,6 +53,8 @@ const MENU = [
       { ...c('misAsignaciones'), requiereMiembro: true },
       r('servicios'),
       r('sesiones'),
+      // Solo para quien puede registrar asistencia en algún departamento
+      { title: 'Tomar asistencia', path: '/dashboard/asistencia', modulo: 'sesiones', accion: 'escribir' },
       r('eventos'),
       r('reuniones'),
       r('rolLimpieza')
@@ -95,6 +97,6 @@ export const menuPara = (puede, usuario) =>
   MENU.map((item) => {
     if (!item.children) return !item.modulo || puede(item.modulo, 'leer') ? item : null;
     // "Mis asignaciones" solo tiene sentido si el usuario está vinculado a un miembro
-    const children = item.children.filter((h) => puede(h.modulo, 'leer') && (!h.requiereMiembro || usuario?.miembro));
+    const children = item.children.filter((h) => puede(h.modulo, h.accion || 'leer') && (!h.requiereMiembro || usuario?.miembro));
     return children.length ? { ...item, children } : null;
   }).filter(Boolean);

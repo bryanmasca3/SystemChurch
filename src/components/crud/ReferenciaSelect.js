@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Autocomplete, CircularProgress, TextField } from '@mui/material';
 import cliente, { listarTodo, normalizarListado } from '../../api/cliente';
 import { etiqueta } from '../../utils/formato';
@@ -103,8 +103,19 @@ export default function ReferenciaSelect({
     return [...mapa.values()];
   }, [opciones, semilla]);
 
-  const buscarOpcion = (id) => todas.find((o) => String(o._id) === String(id)) || (id ? { _id: id } : null);
-  const seleccion = multiple ? (valor || []).map(buscarOpcion).filter(Boolean) : buscarOpcion(valor);
+  // La selección se conserva como el MISMO objeto mientras no cambie lo elegido (ni su texto): si fuera
+  // un arreglo nuevo en cada render (o al terminar de cargar las opciones), el Autocomplete múltiple
+  // creería que cambió el valor y borraría lo que se está escribiendo.
+  const anterior = useRef(null);
+  const claveValor = multiple ? JSON.stringify(valor || []) : valor;
+  const seleccion = useMemo(() => {
+    const buscarOpcion = (id) => todas.find((o) => String(o._id) === String(id)) || (id ? { _id: id } : null);
+    const nueva = multiple ? (valor || []).map(buscarOpcion).filter(Boolean) : buscarOpcion(valor);
+    const firma = (sel) => JSON.stringify((multiple ? sel : [sel]).map((o) => (o ? [String(o._id), textoOpcion(o)] : null)));
+    if (anterior.current && firma(anterior.current.sel) === firma(nueva)) return anterior.current.sel;
+    anterior.current = { sel: nueva };
+    return nueva;
+  }, [claveValor, todas, multiple]);
 
   return (
     <Autocomplete
@@ -116,7 +127,7 @@ export default function ReferenciaSelect({
       filterOptions={buscar ? (x) => x : undefined}
       getOptionLabel={(o) => textoOpcion(o) || ''}
       isOptionEqualToValue={(o, v) => String(o._id) === String(v._id)}
-      onInputChange={(_, v, motivo) => motivo === 'input' && setTexto(v)}
+      onInputChange={(_, v, motivo) => buscar && motivo === 'input' && setTexto(v)}
       onChange={(_, v) => onChange(multiple ? v.map(idDe) : idDe(v) ?? '')}
       noOptionsText={buscar && !texto ? 'Escribe para buscar' : 'Sin resultados'}
       renderInput={(p) => (

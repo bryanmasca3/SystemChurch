@@ -9,7 +9,7 @@ import { alpha } from '@mui/material/styles';
 import { Alert, Box, Button, Card, Chip, Divider, Skeleton, Stack, Tooltip, Typography } from '@mui/material';
 import cliente from '../../api/cliente';
 import { NOMBRE_IGLESIA } from '../../utils/imprimir';
-import { diaRelativo, enlaceWhatsApp, fechaCorta, horaDe, mensajeRecordatorio, VERBO_FUNCION } from '../../utils/recordatorios';
+import { cuandoCorto, fechaCorta, diaRelativo, enlaceWhatsApp, esLimpieza, horaDe, mensajeRecordatorio, VERBO_FUNCION } from '../../utils/recordatorios';
 
 const ZONA = 'America/Lima';
 
@@ -95,8 +95,9 @@ export function MisAsignaciones() {
       {error && <Vacio texto={error} />}
       {!cargando && !error && !proximas.length && <Vacio texto="No tienes asignaciones programadas." />}
       {enLaSemana.map((a) => (
-        <Alert key={`${a.sesion}-${a.funcion}`} severity="warning" icon={<Icon icon={bellFill} />} sx={{ mb: 1 }}>
-          <strong>{diaRelativo(a.fecha)}</strong> te toca <strong>{VERBO_FUNCION[a.funcion]}</strong> en el {a.servicio} ({horaDe(a.fecha)})
+        <Alert key={`${a.sesion || a.turno}-${a.funcion}`} severity="warning" icon={<Icon icon={bellFill} />} sx={{ mb: 1 }}>
+          <strong>{diaRelativo(a.fecha)}</strong> te toca <strong>{VERBO_FUNCION[a.funcion]}</strong>
+          {esLimpieza(a) ? (a.con ? ` junto con ${a.con}` : '') : ` en el ${a.servicio} (${horaDe(a.fecha)})`}
           {a.tema ? ` · Tema: «${a.tema}»` : ''}
           {a.pasaje ? ` · Pasaje: ${a.pasaje}` : ''}
         </Alert>
@@ -106,12 +107,12 @@ export function MisAsignaciones() {
           {proximas
             .filter((a) => !enLaSemana.includes(a))
             .map((a) => (
-              <Stack key={`${a.sesion}-${a.funcion}`} direction="row" spacing={1} justifyContent="space-between">
+              <Stack key={`${a.sesion || a.turno}-${a.funcion}`} direction="row" spacing={1} justifyContent="space-between">
                 <Typography variant="body2">
-                  {a.funcion_etiqueta} · {a.servicio}
+                  {esLimpieza(a) ? `Limpieza${a.con ? ` · con ${a.con}` : ''}` : `${a.funcion_etiqueta} · ${a.servicio}`}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                  {fechaCorta(a.fecha)}
+                  {cuandoCorto(a)}
                 </Typography>
               </Stack>
             ))}
@@ -123,7 +124,7 @@ export function MisAsignaciones() {
 
 // ------------------------------------------------------------------ recordatorios (organizadores)
 
-/** Quién dirige, predica y lee esta semana, con un botón para avisarle por WhatsApp. */
+/** Quién dirige, predica, lee y limpia esta semana, con un botón para avisarle por WhatsApp. */
 export function RecordatoriosSemana() {
   const { datos, cargando, error } = useDatos('/calendario/recordatorios', { dias: 7 });
   const asignaciones = datos?.asignaciones || [];
@@ -134,7 +135,7 @@ export function RecordatoriosSemana() {
       {cargando && <Cargando />}
       {error && <Vacio texto={error} />}
       {!cargando && !error && !asignaciones.length && !sinAsignar.length && (
-        <Vacio texto="No hay cultos programados en los próximos 7 días." />
+        <Vacio texto="No hay cultos ni turnos de limpieza en los próximos 7 días." />
       )}
       {sinAsignar.map((c) => (
         <Alert key={c.sesion} severity="error" sx={{ mb: 1 }}>
@@ -145,14 +146,14 @@ export function RecordatoriosSemana() {
         {asignaciones.map((a) => {
           const enlace = !a.invitado && enlaceWhatsApp(a.telefono, mensajeRecordatorio(a, NOMBRE_IGLESIA));
           return (
-            <Stack key={`${a.sesion}-${a.funcion}`} direction="row" spacing={1.5} alignItems="center">
+            <Stack key={`${a.sesion || a.turno}-${a.funcion}-${a.nombre}`} direction="row" spacing={1.5} alignItems="center">
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Typography variant="body2" noWrap>
                   <strong>{a.nombre}</strong>
                   {a.invitado && a.iglesia ? ` (${a.iglesia})` : ''}
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  {a.funcion_etiqueta} · {a.servicio} · {fechaCorta(a.fecha)}
+                  {esLimpieza(a) ? `Limpieza${a.con ? ` · con ${a.con}` : ''}` : `${a.funcion_etiqueta} · ${a.servicio}`} · {cuandoCorto(a)}
                 </Typography>
               </Box>
               {enlace ? (

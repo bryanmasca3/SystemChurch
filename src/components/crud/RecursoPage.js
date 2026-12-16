@@ -174,8 +174,8 @@ export default function RecursoPage({ config }) {
   return (
     <Page title={`${titulo} | IEP`}>
       <Container maxWidth="xl">
-        <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }} justifyContent="space-between" spacing={2} mb={3}>
-          <Box>
+        <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ md: 'flex-start' }} justifyContent="space-between" spacing={2} mb={3}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="h4">{titulo}</Typography>
             {descripcion && (
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -183,7 +183,17 @@ export default function RecursoPage({ config }) {
               </Typography>
             )}
           </Box>
-          <Stack direction="row" spacing={1} flexWrap="wrap">
+          {/* gap (no spacing): al pasar a otra fila, los botones quedan alineados a la derecha */}
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 1,
+              justifyContent: { md: 'flex-end' },
+              flexShrink: 0,
+              maxWidth: { md: '55%' }
+            }}
+          >
             {exportar && (
               <>
                 <Button
@@ -222,7 +232,7 @@ export default function RecursoPage({ config }) {
                 Nuevo
               </Button>
             )}
-          </Stack>
+          </Box>
         </Stack>
 
         {filtros.length > 0 && (

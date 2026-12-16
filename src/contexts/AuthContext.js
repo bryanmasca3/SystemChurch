@@ -23,6 +23,13 @@ export const alcanceDeEscritura = (modulo) => {
 /** ¿Puede el usuario de la sesión? (para la configuración, fuera de los componentes) */
 export const puedeEnSesion = (modulo, accion = 'leer') => Boolean(usuarioActual?.permisos?.[modulo]?.[accion]);
 
+/** ¿Puede escribir en este departamento? (en toda la iglesia, o es uno de los suyos) */
+export const escribeEnDepartamento = (modulo, departamento) => {
+  if (!puedeEnSesion(modulo, 'escribir')) return false;
+  const alcance = alcanceDeEscritura(modulo);
+  return !alcance || alcance.departamentos.includes(String(departamento));
+};
+
 /**
  * Sesión del usuario. El backend devuelve en /login y /login/perfil:
  * { _id, nombre, correo, rol, miembro, oficios, login_inicial, permisos: { modulo: { leer, escribir } } }

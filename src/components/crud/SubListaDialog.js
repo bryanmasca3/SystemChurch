@@ -15,7 +15,7 @@ import Confirmar from './Confirmar';
  *  - desdeRegistro: en vez de GET a `ruta`, lee este campo del registro padre (GET urlPadre/:id)
  *  - columnas, campos (agregar), editar: { campos, ruta(registro, fila) } (PUT)
  *  - eliminar(registro, fila): endpoint DELETE; puedeEliminar(fila)
- *  - modulo: permiso de escritura (por defecto, el del recurso)
+ *  - modulo: permiso de escritura (por defecto, el del recurso); puedeEscribir(registro): además, por registro
  */
 export default function SubListaDialog({ config, registro, urlPadre, moduloPadre, onCerrar }) {
   const { puede } = useAuth();
@@ -25,7 +25,8 @@ export default function SubListaDialog({ config, registro, urlPadre, moduloPadre
   const [form, setForm] = useState(null); // { modo, fila }
   const [borrar, setBorrar] = useState(null);
 
-  const escribe = puede(config.modulo || moduloPadre, 'escribir');
+  // puedeEscribir(registro): restringe más por registro (p. ej. la asistencia de un culto, solo quien la lleva)
+  const escribe = puede(config.modulo || moduloPadre, 'escribir') && (!config.puedeEscribir || config.puedeEscribir(registro));
   const base = config.ruta(registro);
 
   const cargar = useCallback(async () => {

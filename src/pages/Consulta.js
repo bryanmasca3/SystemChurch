@@ -112,8 +112,8 @@ function ConsultaPage({ config }) {
     <Page title={`${config.titulo} | IEP`}>
       <Container maxWidth="xl">
         <EncabezadoImpresion titulo={config.titulo} filtros={filtrosTexto} />
-        <Stack className="no-imprimir" direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between" sx={{ mb: 3 }}>
-          <Box>
+        <Stack className="no-imprimir" direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'flex-start' }} justifyContent="space-between" sx={{ mb: 3 }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="h4">{config.titulo}</Typography>
             {config.descripcion && (
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -121,7 +121,7 @@ function ConsultaPage({ config }) {
               </Typography>
             )}
           </Box>
-          <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: { md: 'flex-end' }, flexShrink: 0 }}>
             {config.secciones && (
               <Button
                 variant="outlined"
@@ -135,7 +135,7 @@ function ConsultaPage({ config }) {
             <Button variant="outlined" startIcon={<Icon icon={printerFill} />} onClick={imprimir} disabled={!datos || cargando}>
               Imprimir / PDF
             </Button>
-          </Stack>
+          </Box>
         </Stack>
 
         {campos.length > 0 && (

@@ -18,6 +18,7 @@ import { LOGO_URL } from '../components/Logo';
 import cliente from '../api/cliente';
 import { useAuth } from '../contexts/AuthContext';
 import IGLESIA from '../config/iglesia';
+import { diaRelativo } from '../utils/recordatorios';
 import { enumTexto, etiqueta, fecha, moneda } from '../utils/formato';
 import { CumpleanosDelMes, MisAsignaciones, RecordatoriosSemana } from '../components/inicio/PanelesInicio';
 
@@ -66,8 +67,8 @@ const INDICADORES = [
     modulo: 'rolLimpieza',
     url: '/rol-limpieza/actual',
     ruta: '/dashboard/r/rolLimpieza',
-    valor: (d) => (d ? etiqueta(d.membermain) : 'Sin turno'),
-    detalle: (d) => (d?.date ? `Desde el ${fecha(d.date)}` : ''),
+    valor: (d) => (d ? etiqueta(d.responsables) : 'Sin turno'),
+    detalle: (d) => (d?.date ? `${diaRelativo(d.date)} · ${fecha(d.date)}` : ''),
     texto: true
   }
 ];

@@ -4,7 +4,16 @@
  */
 const ZONA = 'America/Lima';
 
-export const VERBO_FUNCION = { director: 'dirigir', predicador: 'predicar', lectura_biblica: 'la lectura bíblica' };
+export const VERBO_FUNCION = {
+  director: 'dirigir',
+  predicador: 'predicar',
+  lectura_biblica: 'la lectura bíblica',
+  limpieza: 'la limpieza del templo'
+};
+
+/** La limpieza es por día (sin hora); los cultos llevan hora. */
+export const esLimpieza = (a) => a?.funcion === 'limpieza';
+
 
 const diaLima = (fecha) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date(fecha));
 
@@ -14,6 +23,12 @@ export const fechaCorta = (fecha) =>
   new Intl.DateTimeFormat('es-PE', { timeZone: ZONA, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(
     new Date(fecha)
   );
+
+/** "sáb., 19 dic." (limpieza) o "dom., 20 dic., 10:00" (culto). */
+export const cuandoCorto = (a) =>
+  esLimpieza(a)
+    ? new Intl.DateTimeFormat('es-PE', { timeZone: ZONA, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(a.fecha))
+    : fechaCorta(a.fecha);
 
 /** "Hoy", "Mañana" o "Este domingo (13/12)". */
 export const diaRelativo = (fecha, ahora = new Date()) => {
@@ -38,9 +53,16 @@ export const enlaceWhatsApp = (telefono, mensaje) => {
   return numero ? `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}` : '';
 };
 
-/** Mensaje para quien dirige, predica o lee. */
+/** Mensaje para quien dirige, predica, lee o limpia. */
 export const mensajeRecordatorio = (a, iglesia) => {
   const cuando = new Intl.DateTimeFormat('es-PE', { timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(a.fecha));
+  if (esLimpieza(a)) {
+    const nombre = (a.nombre || '').split(' ')[0];
+    return (
+      `Hola ${nombre}, te recordamos que el ${cuando} te toca la limpieza del templo` +
+      `${a.con ? ` junto con ${a.con}` : ''}. ¡Dios te bendiga! — ${iglesia}`
+    );
+  }
   const detalle = [a.tema && `Tema: «${a.tema}»`, a.texto_biblico && `Texto: ${a.texto_biblico}`, a.pasaje && `Pasaje: ${a.pasaje}`]
     .filter(Boolean)
     .join('. ');
