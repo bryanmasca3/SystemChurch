@@ -38,7 +38,59 @@ const programaTexto = (p) =>
     : '';
 const columnasConcepto = [col('concepto', 'Concepto'), col('cantidad', 'Movimientos', 'numero'), col('total', 'Total', 'moneda')];
 
+// Inicio y fin por defecto del reporte de asistencia: los últimos 3 meses
+const diaLima = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(d);
+const hace3Meses = () => {
+  const d = new Date();
+  d.setMonth(d.getMonth() - 3);
+  return diaLima(d);
+};
+const diaMes = (f) => new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: '2-digit' }).format(new Date(f));
+
 export const CONSULTAS = {
+  asistenciaPeriodo: {
+    titulo: 'Asistencia por periodo',
+    url: '/reportes/asistencia',
+    modulo: 'sesiones',
+    descripcion:
+      'Quiénes asistieron a cada culto de un servicio en un periodo, incluidos los que nunca vinieron. Al día: 75 % o más de los cultos.',
+    campos: [
+      { nombre: 'servicio', etiqueta: 'Servicio', tipo: 'ref', url: '/servicio', requerido: true },
+      { nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha', requerido: true, porDefecto: hace3Meses() },
+      { nombre: 'hasta', etiqueta: 'Hasta', tipo: 'fecha', requerido: true, porDefecto: diaLima(new Date()) }
+    ],
+    secciones: [
+      {
+        titulo: 'Resumen',
+        datos: [
+          dato('Servicio', (d) => d.servicio),
+          dato('Cultos en el periodo', (d) => d.resumen?.cultos, 'numero'),
+          dato('Personas en la lista', (d) => d.resumen?.personas, 'numero'),
+          dato('Al día', (d) => d.resumen?.al_dia, 'numero'),
+          dato('Irregulares', (d) => d.resumen?.irregular, 'numero'),
+          dato('Nunca asistieron', (d) => d.resumen?.nunca, 'numero')
+        ]
+      },
+      { aviso: (d) => (d.cultos?.length ? null : 'No hay cultos de este servicio en el periodo (¿están generados en Cultos?).') },
+      {
+        titulo: 'Asistencia',
+        filas: (d) => d.personas,
+        columnas: (d) => [
+          col('nombre', 'Apellidos y nombres'),
+          col('condicion', 'Condición', null, { render: (f) => (f.rol === 'fuera_de_lista' ? 'Fuera de la lista' : enumTexto(f.rol || f.condicion)) }),
+          ...(d.cultos || []).map((c, i) => col(`c${i}`, diaMes(c.fecha), null, { render: (f) => (f.asistencias[i] ? '✓' : '') })),
+          col('total', 'Total', 'numero'),
+          col('porcentaje', '%', 'numero')
+        ],
+        vacio: 'No hay personas en la lista de este servicio'
+      },
+      {
+        titulo: 'Presentes por culto',
+        filas: (d) => d.cultos,
+        columnas: [col('fecha', 'Culto', 'fechaHora'), col('presentes', 'Presentes', 'numero')]
+      }
+    ]
+  },
   padron: {
     titulo: 'Padrón de miembros',
     url: '/membresia/padron',

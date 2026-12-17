@@ -721,6 +721,7 @@ export const RECURSOS = {
       col('endtime', 'Fin'),
       col('departament', 'Departamento'),
       col('asistencia_departamento', 'Asistencia a cargo de', null, { render: (f) => etiqueta(f.asistencia_departamento) || etiqueta(f.departament) }),
+      col('lista_asistencia', 'Lista', null, { render: (f) => (f.lista_asistencia === 'iglesia' ? 'Toda la iglesia' : 'Su departamento') }),
       col('santa_cena', 'Santa Cena', 'booleano')
     ],
     campos: [
@@ -730,6 +731,15 @@ export const RECURSOS = {
       { ...texto('endtime', 'Hora de fin'), tipo: 'hora', nulo: true },
       departamento('departament', 'Departamento', { requerido: true }),
       sino('santa_cena', 'En sus cultos se registra la Santa Cena', { ayuda: 'Solo el culto dominical' }),
+      opcion(
+        'lista_asistencia',
+        'Lista de asistencia',
+        [
+          { valor: 'departamento', etiqueta: 'Su departamento (inscritos e integrantes)' },
+          { valor: 'iglesia', etiqueta: 'Toda la iglesia (miembros y adherentes)' }
+        ],
+        { porDefecto: 'departamento', ayuda: 'A quién se le toma asistencia. Toda la iglesia: Culto Dominical y de Oración' }
+      ),
       departamento('asistencia_departamento', 'Asistencia a cargo de', {
         nulo: true,
         ayuda: 'Quién registra la asistencia y la Santa Cena. Vacío = el mismo departamento del servicio'
@@ -745,7 +755,7 @@ export const RECURSOS = {
     exportar: true,
     paginado: true,
     descripcion:
-      'Cada fecha de un servicio, con su programa (director, predicador, lectura bíblica), su orden, sus canciones y su asistencia. Todo se completa al crear o con Editar (también en los cultos generados). La Santa Cena se registra solo en el culto dominical.',
+      'Cada fecha de un servicio, con su programa (director, predicador, lectura bíblica), su orden y sus canciones. La asistencia se toma y se consulta en el menú Asistencia. Todo se completa al crear o con Editar (también en los cultos generados). La Santa Cena se registra solo en el culto dominical.',
     columnas: [
       col('date', 'Fecha', 'fechaHora'),
       col('service', 'Servicio'),
@@ -781,41 +791,11 @@ export const RECURSOS = {
     ],
     acciones: [
       // Programa con formato para imprimir o guardar como PDF (lo puede descargar quien ve el culto)
-      { etiqueta: 'Descargar programa (PDF)', permiso: 'leer', ejecutar: imprimirProgramaCulto },
-      // Pantalla rápida para el celular (solo a quien lleva la asistencia de ese culto)
-      {
-        etiqueta: 'Tomar asistencia (rápida)',
-        visible: (f) => escribeEnDepartamento('sesiones', departamentoAsistencia(f)),
-        ejecutar: (f) => window.location.assign(`/dashboard/asistencia?sesion=${f._id}`)
-      }
+      { etiqueta: 'Descargar programa (PDF)', permiso: 'leer', ejecutar: imprimirProgramaCulto }
     ],
     // Programa: el departamento del servicio. Asistencia y Santa Cena: el que la tiene a cargo.
-    puedeEditarFila: (f) => escribeEnDepartamento('sesiones', idDe(f.service?.departament)),
-    sublistas: [
-      {
-        titulo: 'Asistencia',
-        modulo: 'sesiones',
-        puedeEscribir: (r) => escribeEnDepartamento('sesiones', departamentoAsistencia(r)),
-        ruta: () => '/asistencia',
-        params: (r) => ({ sesion: r._id, limite: 100 }),
-        eliminar: (r, f) => `/asistencia/${f._id}`,
-        columnas: [colPersona('person'), col('person.phone', 'Teléfono')],
-        campos: [persona('person', 'Persona', { requerido: true })],
-        transformar: (b, v, m, r) => ({ ...b, sesion: r._id })
-      },
-      {
-        titulo: 'Santa Cena',
-        modulo: 'sesiones',
-        puedeEscribir: (r) => escribeEnDepartamento('sesiones', departamentoAsistencia(r)),
-        visible: (r) => Boolean(r.service?.santa_cena),
-        ruta: () => '/asistencia-santa-cena',
-        params: (r) => ({ sesion: r._id, limite: 100 }),
-        eliminar: (r, f) => `/asistencia-santa-cena/${f._id}`,
-        columnas: [col('miembro', 'Miembro')],
-        campos: [miembro('miembro', 'Miembro', { requerido: true })],
-        transformar: (b, v, m, r) => ({ ...b, sesion: r._id })
-      }
-    ]
+    // La asistencia y la Santa Cena se toman y se consultan en el menú Asistencia
+    puedeEditarFila: (f) => escribeEnDepartamento('sesiones', idDe(f.service?.departament))
   },
 
   reuniones: {

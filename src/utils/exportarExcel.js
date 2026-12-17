@@ -99,13 +99,14 @@ export default async function exportarExcel({ titulo, secciones, datos, filtros 
     .forEach((s) => {
       const hoja = libro.addWorksheet(nombreHoja(s.titulo || titulo, usados), { views: [{ state: 'frozen', ySplit: 1 }] });
       const filas = s.filas(datos) || [];
-      hoja.columns = s.columnas.map((c) => ({
+      const columnas = typeof s.columnas === 'function' ? s.columnas(datos) : s.columnas;
+      hoja.columns = columnas.map((c) => ({
         header: c.etiqueta,
         width: Math.min(Math.max(c.etiqueta.length + 4, 12), 45),
         style: c.tipo === 'moneda' ? { numFmt: '"S/" #,##0.00' } : {}
       }));
       estiloEncabezado(hoja.getRow(1));
-      filas.forEach((f) => hoja.addRow(s.columnas.map((c) => valorCelda(c, f))));
+      filas.forEach((f) => hoja.addRow(columnas.map((c) => valorCelda(c, f))));
       // Ancho según el contenido más largo (con tope)
       hoja.columns.forEach((col) => {
         let max = col.width;
@@ -114,7 +115,7 @@ export default async function exportarExcel({ titulo, secciones, datos, filtros 
         });
         col.width = max;
       });
-      if (filas.length) hoja.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: s.columnas.length } };
+      if (filas.length) hoja.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columnas.length } };
     });
 
   const buffer = await libro.xlsx.writeBuffer();

@@ -6,7 +6,7 @@ import { celda } from '../../utils/formato';
 /**
  * Reporte con secciones definidas en config/consultas.js (`secciones`):
  *  - { titulo, datos: [{ etiqueta, valor: (d) => v, tipo? }] }   → ficha de indicadores
- *  - { titulo, filas: (d) => [], columnas: [{ campo | render, etiqueta, tipo? }], vacio? } → tabla
+ *  - { titulo, filas: (d) => [], columnas: [{ campo | render, etiqueta, tipo? }] | (d) => [...], vacio? } → tabla
  *  - { aviso: (d) => texto }                                     → aviso (si devuelve texto)
  * La misma definición se usa para exportar a Excel (utils/exportarExcel.js).
  */
@@ -54,6 +54,7 @@ export default function ReporteVista({ secciones, datos }) {
         }
         if (s.datos) return <Indicadores key={i} titulo={s.titulo} datos={s.datos} respuesta={datos} />;
         const filas = s.filas(datos) || [];
+        const columnas = typeof s.columnas === 'function' ? s.columnas(datos) : s.columnas;
         return (
           <Card key={i} sx={{ mb: 3 }}>
             {s.titulo && (
@@ -61,7 +62,7 @@ export default function ReporteVista({ secciones, datos }) {
                 {s.titulo} ({filas.length})
               </Typography>
             )}
-            <TablaDatos columnas={s.columnas} filas={filas} vacio={s.vacio || 'Sin datos'} />
+            <TablaDatos columnas={columnas} filas={filas} vacio={s.vacio || 'Sin datos'} />
           </Card>
         );
       })}

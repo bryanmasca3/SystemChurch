@@ -56,7 +56,9 @@ test('todas las consultas definen secciones válidas', () => {
     c.secciones.forEach((s) => {
       const tipos = [s.datos, s.filas, s.aviso].filter(Boolean).length;
       expect(`${clave}:${tipos}`).toBe(`${clave}:1`);
-      if (s.filas) s.columnas.forEach((col) => expect(col.etiqueta).toBeTruthy());
+      // Columnas fijas, o calculadas con los datos (p. ej. una por fecha)
+      const columnas = typeof s.columnas === 'function' ? s.columnas({ cultos: [{ fecha: '2026-12-13T15:00:00Z' }] }) : s.columnas;
+      if (s.filas) columnas.forEach((col) => expect(col.etiqueta).toBeTruthy());
     });
   });
 });

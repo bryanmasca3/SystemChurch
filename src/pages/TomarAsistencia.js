@@ -5,9 +5,12 @@ import checkmarkCircle2Fill from '@iconify/icons-eva/checkmark-circle-2-fill';
 import radioButtonOffFill from '@iconify/icons-eva/radio-button-off-fill';
 import searchFill from '@iconify/icons-eva/search-fill';
 import refreshFill from '@iconify/icons-eva/refresh-fill';
+import printerFill from '@iconify/icons-eva/printer-fill';
+import downloadFill from '@iconify/icons-eva/download-fill';
 import {
   Alert,
   Box,
+  Button,
   Card,
   Chip,
   CircularProgress,
@@ -28,16 +31,19 @@ import {
 } from '@mui/material';
 import Page from '../components/Page';
 import cliente, { listarTodo, mensajeError, normalizarListado } from '../api/cliente';
-import { escribeEnDepartamento } from '../contexts/AuthContext';
+import { escribeEnDepartamento, leeEnDepartamento } from '../contexts/AuthContext';
 import { departamentoAsistencia } from '../config/recursos';
-import { etiqueta, fechaHora } from '../utils/formato';
+import { enumTexto, etiqueta, fechaHora } from '../utils/formato';
+import { htmlTabla, imprimirHtml } from '../utils/imprimir';
+import exportarExcel from '../utils/exportarExcel';
 
 /**
- * Tomar asistencia desde el celular: se elige el culto y se toca a cada miembro o adherente presente.
- * Cada toque se guarda al instante (POST o DELETE /asistencia); si falla, se deshace y se avisa.
- * En el culto con Santa Cena, la segunda pestaña marca la participación (solo miembros).
- * Solo aparecen los cultos cuya asistencia puede registrar el usuario (permiso "sesiones" en el
- * departamento a cargo de la asistencia del servicio); el backend lo vuelve a validar.
+ * Asistencia de los cultos: se elige el día y el culto.
+ *  - Quien LLEVA la asistencia de ese culto (permiso de escritura en "sesiones" en el departamento a
+ *    cargo de la asistencia del servicio) la toma: toca a cada persona y se guarda al instante.
+ *  - Quien solo puede VERLA (permiso de lectura en ese departamento) consulta quiénes asistieron.
+ * En el culto con Santa Cena, la segunda pestaña es la participación (solo miembros).
+ * El backend vuelve a validar todo.
  */
 
 const ZONA = 'America/Lima';
@@ -49,14 +55,15 @@ const sinTildes = (t) =>
     .toLowerCase();
 const nombreLista = (p) => [p.surname, p.name].filter(Boolean).join(', ');
 const puedeMarcar = (culto) => escribeEnDepartamento('sesiones', departamentoAsistencia(culto));
+const puedeVer = (culto) => leeEnDepartamento('sesiones', departamentoAsistencia(culto));
 
-/** Cultos de un día cuya asistencia puede tomar el usuario. */
+/** Cultos de un día cuya asistencia puede tomar o ver el usuario. */
 async function cultosDelDia(dia) {
   const { data } = await cliente.get('/sesion-servicio', {
     params: { desde: `${dia}T00:00:00-05:00`, hasta: `${dia}T23:59:59-05:00`, limite: 100 }
   });
   return normalizarListado(data)
-    .filas.filter(puedeMarcar)
+    .filas.filter(puedeVer)
     .sort((a, b) => new Date(a.date) - new Date(b.date));
 }
 
@@ -65,7 +72,8 @@ export default function TomarAsistencia() {
   const [dia, setDia] = useState(hoyLima());
   const [cultos, setCultos] = useState([]);
   const [culto, setCulto] = useState(null);
-  const [personas, setPersonas] = useState([]); // miembros y adherentes
+  const [personas, setPersonas] = useState([]); // miembros y adherentes, o inscritos e integrantes
+  const [tipoLista, setTipoLista] = useState('iglesia');
   const [miembroDe, setMiembroDe] = useState(new Map()); // persona → miembro (para la Santa Cena)
   const [asistencia, setAsistencia] = useState(new Map()); // persona → id del registro
   const [cena, setCena] = useState(new Map()); // miembro → id del registro
@@ -77,18 +85,6 @@ export default function TomarAsistencia() {
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
 
-  // Personas (una sola vez): miembros y adherentes, y el miembro de cada una
-  useEffect(() => {
-    Promise.all([listarTodo('/persona', { condicion: 'miembro' }), listarTodo('/persona', { condicion: 'adherente' }), listarTodo('/miembro')])
-      .then(([miembros, adherentes, registros]) => {
-        setPersonas(
-          [...miembros, ...adherentes].sort((a, b) => nombreLista(a).localeCompare(nombreLista(b), 'es'))
-        );
-        setMiembroDe(new Map(registros.map((m) => [String(m.person?._id ?? m.person), m._id])));
-      })
-      .catch((e) => setError(mensajeError(e)));
-  }, []);
-
   // Cultos del día (o el de ?sesion= al venir desde Cultos)
   useEffect(() => {
     let activo = true;
@@ -96,7 +92,7 @@ export default function TomarAsistencia() {
     setError('');
     const idSesion = params.get('sesion');
     const carga = idSesion
-      ? cliente.get(`/sesion-servicio/${idSesion}`).then(({ data }) => (puedeMarcar(data) ? [data] : []))
+      ? cliente.get(`/sesion-servicio/${idSesion}`).then(({ data }) => (puedeVer(data) ? [data] : []))
       : cultosDelDia(dia);
     carga
       .then((lista) => {
@@ -112,6 +108,21 @@ export default function TomarAsistencia() {
     };
   }, [dia, params]);
 
+  const editable = Boolean(culto) && puedeMarcar(culto);
+
+  // A quién se le toma asistencia en el culto elegido (lo arma la API según el servicio)
+  useEffect(() => {
+    if (!culto || !puedeMarcar(culto)) return;
+    cliente
+      .get(`/sesion-servicio/${culto._id}/lista-asistencia`)
+      .then(({ data }) => {
+        setTipoLista(data.tipo);
+        setPersonas(data.personas);
+        setMiembroDe(new Map(data.personas.filter((p) => p.miembro).map((p) => [String(p._id), p.miembro])));
+      })
+      .catch((e) => setError(mensajeError(e)));
+  }, [culto]);
+
   // Lo ya marcado en el culto elegido
   const cargarMarcas = useCallback(async () => {
     if (!culto) return;
@@ -123,6 +134,15 @@ export default function TomarAsistencia() {
       ]);
       setAsistencia(new Map(asis.map((a) => [String(a.person?._id ?? a.person), a._id])));
       setCena(new Map(santa.map((s) => [String(s.miembro?._id ?? s.miembro), s._id])));
+      // Solo lectura: la lista son quienes asistieron (y participaron de la Santa Cena)
+      if (!puedeMarcar(culto)) {
+        const porId = new Map();
+        asis.forEach((a) => a.person?._id && porId.set(String(a.person._id), a.person));
+        santa.forEach((x) => x.miembro?.person?._id && porId.set(String(x.miembro.person._id), x.miembro.person));
+        setPersonas([...porId.values()].sort((a, b) => nombreLista(a).localeCompare(nombreLista(b), 'es')));
+        setMiembroDe(new Map(santa.filter((x) => x.miembro?.person?._id).map((x) => [String(x.miembro.person._id), x.miembro._id])));
+        setTipoLista('lectura');
+      }
     } catch (e) {
       setError(mensajeError(e));
     } finally {
@@ -132,7 +152,7 @@ export default function TomarAsistencia() {
 
   useEffect(() => {
     setPestana('asistencia');
-    setFiltro('todos');
+    setFiltro(culto && !puedeMarcar(culto) ? 'presentes' : 'todos');
     cargarMarcas();
   }, [cargarMarcas]);
 
@@ -153,7 +173,36 @@ export default function TomarAsistencia() {
       (filtro === 'todos' || (filtro === 'presentes' ? marcado(p) : !marcado(p)))
   );
 
+  // Lista de quienes asistieron (o participaron de la Santa Cena) para imprimir o exportar
+  const tituloLista = () => `${esCena ? 'Santa Cena' : 'Asistencia'} — ${etiqueta(culto.service)}`;
+  const filasPresentes = () =>
+    lista.filter(marcado).map((p, i) => ({
+      n: i + 1,
+      nombre: nombreLista(p),
+      doi: p.doi || '',
+      tipo: p.rol ? enumTexto(p.rol) : enumTexto(p.condicion)
+    }));
+  const COLUMNAS = [
+    { campo: 'n', etiqueta: 'N.°', tipo: 'numero' },
+    { campo: 'nombre', etiqueta: 'Apellidos y nombres' },
+    { campo: 'doi', etiqueta: 'DNI' },
+    { campo: 'tipo', etiqueta: 'Condición' }
+  ];
+  const filtrosLista = () => [
+    ['Culto', `${etiqueta(culto.service)} · ${fechaHora(culto.date)}`],
+    [esCena ? 'Participaron' : 'Presentes', String(presentes)]
+  ];
+  const imprimir = () => imprimirHtml(htmlTabla({ titulo: tituloLista(), columnas: COLUMNAS, filas: filasPresentes(), filtros: filtrosLista() }));
+  const exportar = () =>
+    exportarExcel({
+      titulo: tituloLista(),
+      secciones: [{ titulo: esCena ? 'Santa Cena' : 'Asistencia', filas: filasPresentes, columnas: COLUMNAS }],
+      datos: {},
+      filtros: filtrosLista()
+    }).catch((e) => setAviso(`No se pudo generar el Excel: ${e.message}`));
+
   const alternar = async (p) => {
+    if (!editable) return;
     const persona = String(p._id);
     const miembro = miembroDe.get(persona);
     const clave = esCena ? String(miembro) : persona;
@@ -200,11 +249,12 @@ export default function TomarAsistencia() {
   };
 
   return (
-    <Page title="Tomar asistencia | IEP">
+    <Page title="Asistencia | IEP">
       <Container maxWidth="sm" sx={{ px: { xs: 1, sm: 2 } }}>
-        <Typography variant="h4">Tomar asistencia</Typography>
+        <Typography variant="h4">Asistencia</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-          Toca a cada miembro o adherente presente. Se guarda al instante; tócalo otra vez para quitarlo.
+          Elige el día y el culto. Si llevas su asistencia, toca a cada persona presente (se guarda al instante; tócala otra vez
+          para quitarla). Si no, ves quiénes asistieron.
         </Typography>
 
         {/* Día y culto */}
@@ -245,19 +295,33 @@ export default function TomarAsistencia() {
         )}
         {!cargando && !cultos.length && !error && (
           <Alert severity="info">
-            No hay cultos ese día cuya asistencia te toque registrar. Si debería haberlo, revisa que el culto esté generado (Cultos →
+            No hay cultos ese día cuya asistencia puedas tomar o ver. Si debería haberlo, revisa que el culto esté generado (Cultos →
             Generar cultos) y tus cargos en Mis permisos.
           </Alert>
         )}
 
         {culto && (
           <>
+            {!editable && (
+              <Alert severity="info" sx={{ mb: 1 }}>
+                Solo consulta: la asistencia de este culto la registra {etiqueta(culto.service?.asistencia_departamento || culto.service?.departament) || 'otro departamento'}.
+              </Alert>
+            )}
             {culto.service?.santa_cena && (
               <Tabs value={pestana} onChange={(_, v) => setPestana(v)} variant="fullWidth" sx={{ mb: 1 }}>
                 <Tab value="asistencia" label={`Asistencia (${asistencia.size})`} />
                 <Tab value="cena" label={`Santa Cena (${cena.size})`} />
               </Tabs>
             )}
+
+            <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+              <Button size="small" variant="outlined" startIcon={<Icon icon={printerFill} />} onClick={imprimir} disabled={cargando}>
+                Imprimir / PDF
+              </Button>
+              <Button size="small" variant="outlined" startIcon={<Icon icon={downloadFill} />} onClick={exportar} disabled={cargando}>
+                Excel
+              </Button>
+            </Stack>
 
             <TextField
               fullWidth
@@ -277,9 +341,10 @@ export default function TomarAsistencia() {
 
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1, flexWrap: 'wrap', rowGap: 1 }}>
               <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
-                {esCena ? 'Participaron' : 'Presentes'} {presentes} / {lista.length}
+                {esCena ? 'Participaron' : 'Presentes'} {presentes}
+                {editable ? ` / ${lista.length}` : ''}
               </Typography>
-              {['todos', 'presentes', 'faltan'].map((f) => (
+              {(editable ? ['todos', 'presentes', 'faltan'] : []).map((f) => (
                 <Chip
                   key={f}
                   label={{ todos: 'Todos', presentes: esCena ? 'Participaron' : 'Presentes', faltan: 'Faltan' }[f]}
@@ -289,7 +354,7 @@ export default function TomarAsistencia() {
                   size="small"
                 />
               ))}
-              <IconButton size="small" onClick={cargarMarcas} aria-label="Actualizar" title="Actualizar (si otra persona también marca)">
+              <IconButton size="small" onClick={cargarMarcas} aria-label="Actualizar" title="Actualizar (trae lo que marcaron otros)">
                 <Icon icon={refreshFill} width={20} />
               </IconButton>
             </Stack>
@@ -308,8 +373,9 @@ export default function TomarAsistencia() {
                       <ListItemButton
                         key={p._id}
                         onClick={() => alternar(p)}
+                        disableRipple={!editable}
                         divider
-                        sx={{ py: 1.25, ...(ok && { bgcolor: (t) => t.palette.success.lighter }) }}
+                        sx={{ py: 1.25, cursor: editable ? 'pointer' : 'default', ...(ok && { bgcolor: (t) => t.palette.success.lighter }) }}
                       >
                         <ListItemIcon sx={{ minWidth: 40 }}>
                           {pendientes.has(clave) ? (
@@ -327,9 +393,13 @@ export default function TomarAsistencia() {
                           secondary={
                             esCena && !asistencia.has(String(p._id))
                               ? 'No marcado en la asistencia'
-                              : p.condicion === 'adherente'
-                                ? 'Adherente'
-                                : null
+                              : tipoLista === 'departamento'
+                                ? p.rol === 'integrante'
+                                  ? 'Integrante'
+                                  : null
+                                : p.condicion === 'adherente'
+                                  ? 'Adherente'
+                                  : null
                           }
                           primaryTypographyProps={{ fontWeight: ok ? 700 : 400 }}
                         />

@@ -7,6 +7,7 @@ import gridFill from '@iconify/icons-eva/grid-fill';
 import heartFill from '@iconify/icons-eva/heart-fill';
 import archiveFill from '@iconify/icons-eva/archive-fill';
 import creditCardFill from '@iconify/icons-eva/credit-card-fill';
+import barChartFill from '@iconify/icons-eva/bar-chart-fill';
 import settingsFill from '@iconify/icons-eva/settings-fill';
 import { RECURSOS } from '../../config/recursos';
 import { CONSULTAS } from '../../config/consultas';
@@ -53,8 +54,8 @@ const MENU = [
       { ...c('misAsignaciones'), requiereMiembro: true },
       r('servicios'),
       r('sesiones'),
-      // Solo para quien puede registrar asistencia en algún departamento
-      { title: 'Tomar asistencia', path: '/dashboard/asistencia', modulo: 'sesiones', accion: 'escribir' },
+      // Tomar y consultar la asistencia de los cultos (según los permisos de cada departamento)
+      { title: 'Asistencia', path: '/dashboard/asistencia', modulo: 'sesiones' },
       r('eventos'),
       r('reuniones'),
       r('rolLimpieza')
@@ -84,6 +85,12 @@ const MENU = [
       c('finanzasAnual'),
       c('diezmos')
     ]
+  },
+  // Reportes que cruzan información (se irán agregando)
+  {
+    title: 'Reportes',
+    icon: getIcon(barChartFill),
+    children: [c('asistenciaPeriodo')]
   },
   {
     title: 'Administración',

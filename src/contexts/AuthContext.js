@@ -23,6 +23,14 @@ export const alcanceDeEscritura = (modulo) => {
 /** ¿Puede el usuario de la sesión? (para la configuración, fuera de los componentes) */
 export const puedeEnSesion = (modulo, accion = 'leer') => Boolean(usuarioActual?.permisos?.[modulo]?.[accion]);
 
+/** ¿Puede ver en este departamento? (en toda la iglesia, o es uno de los que ve) */
+export const leeEnDepartamento = (modulo, departamento) => {
+  const permiso = usuarioActual?.permisos?.[modulo];
+  if (!permiso?.leer) return false;
+  if (permiso.leer === true) return true;
+  return [...(permiso.departamentos_leer || []), ...(permiso.departamentos || [])].includes(String(departamento));
+};
+
 /** ¿Puede escribir en este departamento? (en toda la iglesia, o es uno de los suyos) */
 export const escribeEnDepartamento = (modulo, departamento) => {
   if (!puedeEnSesion(modulo, 'escribir')) return false;
