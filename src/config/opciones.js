@@ -46,6 +46,10 @@ export const OFICIOS_GOBIERNO = ['pastor', 'anciano', 'diacono'];
 export const CONDICIONES_ANCIANO = ['ordenado','probando', 'a_prueba'];
 export const ESTADOS_OFICIAL = ['activo', 'cesado', 'emerito', 'renuncio'];
 
+export const VISIBILIDADES_EVENTO = [
+  { valor: 'externo', etiqueta: 'Externo (toda la iglesia: sale en el Calendario)' },
+  { valor: 'interno', etiqueta: 'Interno (solo del departamento)' }
+];
 export const TIPOS_ASAMBLEA = ['ordinaria', 'extraordinaria'];
 
 export const MOTIVOS_VISITA = ['rutina', 'enfermedad', 'duelo', 'consejeria', 'crisis', 'nuevo_creyente', 'inasistencia', 'otro'];

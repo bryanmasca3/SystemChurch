@@ -215,50 +215,31 @@ export const CONSULTAS = {
     url: '/calendario',
     modulo: 'calendario',
     descripcion:
-      'Cultos (con su programa y funciones pendientes), reuniones y eventos de toda la iglesia y de todos los departamentos. Sin fechas muestra el mes actual.',
+      'Eventos de toda la iglesia (externos). Los eventos internos de cada departamento se ven en Eventos. Sin fechas muestra el mes actual.',
     campos: [
       { nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha' },
       { nombre: 'hasta', etiqueta: 'Hasta', tipo: 'fecha' },
-      // Todos los departamentos (no solo los propios): el calendario muestra todo de todos
-      { nombre: 'departamento', etiqueta: 'Departamento', tipo: 'ref', url: '/calendario/departamentos', textoVacio: 'Todos' },
-      {
-        nombre: 'tipo',
-        etiqueta: 'Tipo',
-        tipo: 'opciones',
-        textoVacio: 'Todos',
-        opciones: [
-          { valor: 'evento', etiqueta: 'Evento' },
-          { valor: 'reunion', etiqueta: 'Reunión' },
-          { valor: 'culto', etiqueta: 'Culto' }
-        ]
-      }
+      // Todos los departamentos (no solo los propios): el calendario muestra los eventos de todos
+      { nombre: 'departamento', etiqueta: 'Departamento', tipo: 'ref', url: '/calendario/departamentos', textoVacio: 'Todos' }
     ],
     secciones: [
       {
         titulo: 'Resumen',
-        datos: [
-          dato('Desde', (d) => d.desde, 'fecha'),
-          dato('Hasta', (d) => d.hasta, 'fecha'),
-          dato('Cultos', (d) => d.cultos, 'numero'),
-          dato('Reuniones', (d) => d.reuniones, 'numero'),
-          dato('Eventos', (d) => d.eventos, 'numero'),
-          dato('Cultos con programa incompleto', (d) => d.cultos_con_programa_incompleto, 'numero')
-        ]
+        datos: [dato('Desde', (d) => d.desde, 'fecha'), dato('Hasta', (d) => d.hasta, 'fecha'), dato('Eventos', (d) => d.eventos, 'numero')]
       },
       {
-        titulo: 'Agenda',
+        titulo: 'Eventos',
         filas: (d) => d.items,
         columnas: [
-          col('fecha_inicio', 'Fecha', 'fechaHora'),
-          col('tipo', 'Tipo', null, { render: (f) => ({ culto: 'Culto', reunion: 'Reunión', evento: 'Evento' }[f.tipo] || f.tipo) }),
-          col('titulo', 'Actividad', null, { render: (f) => (f.tipo_reunion ? `${f.titulo} (${f.tipo_reunion})` : f.titulo) }),
-          col('departamento', 'Departamento'),
+          col('fecha_inicio', 'Inicio', 'fechaHora'),
+          col('fecha_fin', 'Fin', 'fechaHora'),
+          col('titulo', 'Evento'),
+          col('tipo_evento', 'Tipo', 'enum'),
           col('lugar', 'Lugar'),
-          col('programa', 'Programa', null, { render: (f) => programaTexto(f.programa) }),
-          col('funciones_pendientes', 'Falta asignar', null, {
-            render: (f) => (f.funciones_pendientes || []).map((x) => FUNCIONES[x] || enumTexto(x)).join(', ')
-          })
-        ]
+          col('departamento', 'Organiza'),
+          col('estado', 'Estado', 'enum')
+        ],
+        vacio: 'No hay eventos de la iglesia en estas fechas'
       }
     ]
   },

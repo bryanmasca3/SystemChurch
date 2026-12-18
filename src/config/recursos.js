@@ -858,12 +858,14 @@ export const RECURSOS = {
     modulo: 'eventos',
     exportar: true,
     paginado: true,
-    descripcion: 'Vigilias, campañas, retiros, aniversarios, conferencias…',
+    descripcion:
+      'Vigilias, campañas, retiros, aniversarios, conferencias… Los externos (de toda la iglesia) salen además en el Calendario; los internos solo se ven aquí.',
     columnas: [
       col('fecha_inicio', 'Inicio', 'fechaHora'),
       col('fecha_fin', 'Fin', 'fechaHora'),
       col('titulo', 'Título'),
       col('tipo', 'Tipo', 'enum'),
+      col('visibilidad', 'Visibilidad', 'enum'),
       col('lugar', 'Lugar'),
       col('departamento', 'Departamento'),
       col('responsable', 'Responsable'),
@@ -872,6 +874,7 @@ export const RECURSOS = {
     campos: [
       texto('titulo', 'Título', { requerido: true }),
       opcion('tipo', 'Tipo', O.TIPOS_EVENTO, { requerido: true }),
+      opcion('visibilidad', 'Visibilidad', O.VISIBILIDADES_EVENTO, { requerido: true }),
       momento('fecha_inicio', 'Inicio', { requerido: true }),
       momento('fecha_fin', 'Fin'),
       texto('lugar', 'Lugar'),
@@ -881,7 +884,7 @@ export const RECURSOS = {
       largo('descripcion', 'Descripción'),
       largo('observacion', 'Observación')
     ],
-    filtros: [opcion('tipo', 'Tipo', O.TIPOS_EVENTO), departamento('departamento'), opcion('estado', 'Estado', O.ESTADOS_EVENTO), ...rango]
+    filtros: [opcion('tipo', 'Tipo', O.TIPOS_EVENTO), opcion('visibilidad', 'Visibilidad', O.VISIBILIDADES_EVENTO), departamento('departamento'), opcion('estado', 'Estado', O.ESTADOS_EVENTO), ...rango]
   },
 
   // ======================== Inventario
